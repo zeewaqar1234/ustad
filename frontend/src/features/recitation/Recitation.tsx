@@ -1,19 +1,19 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
-import { Button, Column, NextStep, PageHeader, Verdict } from '../../components/ui'
-import { buttonClass } from '../../lib/ui'
+import { Button, Column, Kbd, NextStep, PageHeader, Verdict } from '../../components/ui'
 import { UmlautKeys } from '../../components/UmlautKeys'
 import { api } from '../../lib/api'
+import { STAGE_NAME, type RecitationResult, type RecitationTable } from '../../lib/grammar'
 import { insertAt } from '../../lib/insertAt'
+import { buttonClass } from '../../lib/ui'
 import { useRecitationMode } from './useRecitationMode'
 import { VoiceRecitation } from './VoiceRecitation'
-import { STAGE_NAME, type RecitationResult, type RecitationTable } from '../../lib/grammar'
 
 function passLine(r: RecitationResult): string {
   if (r.next_from !== 'tomorrow') return 'Clean table.'
-  if (r.stage === 0) return 'Clean table. Gaps tomorrow.'
-  if (r.stage === 1) return 'Clean table. Blank table tomorrow.'
+  if (r.stage === 0) return 'Clean table. Gaps open tomorrow.'
+  if (r.stage === 1) return 'Clean table. Blank table opens tomorrow.'
   return 'Clean table.'
 }
 
@@ -42,8 +42,20 @@ function TypedRecitation() {
     shownAt.current = Date.now()
   }, [data?.code])
 
-  if (error) return <p>Error: {(error as Error).message}</p>
-  if (!data) return <p>Loading…</p>
+  if (error) {
+    return (
+      <Column>
+        <p className="text-sm text-fix">Error: {(error as Error).message}</p>
+      </Column>
+    )
+  }
+  if (!data) {
+    return (
+      <Column>
+        <p className="text-sm text-ink-muted">Loading table…</p>
+      </Column>
+    )
+  }
 
   const key = (r: number, c: number) => `${r}:${c}`
 
@@ -76,9 +88,10 @@ function TypedRecitation() {
   return (
     <Column>
       <PageHeader
-        back={{ to: '/recitation', label: 'Back to Pahara' }}
+        backTo="/recitation"
+        backLabel="Pahara"
         title={data.title}
-        subtitle={`Typed. Stage ${data.stage + 1}: ${STAGE_NAME[data.stage] ?? data.stage_name}. ${
+        subtitle={`Typed · Stage ${data.stage + 1}: ${STAGE_NAME[data.stage] ?? data.stage_name}. ${
           data.stage === 0
             ? 'Read each row, then type it.'
             : data.stage === 1
@@ -87,111 +100,119 @@ function TypedRecitation() {
         }`}
       />
 
-      {result && (
-        <Verdict kind={result.passed ? 'right' : 'wrong'}>
-          {result.passed ? passLine(result) : `${result.wrong} ${result.wrong === 1 ? 'cell' : 'cells'} to fix.`}
-        </Verdict>
-      )}
-
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!result && !busy) void submit()
-        }}
-      >
-        {data.rows.map((row, r) => (
-          <section key={r} className="rounded-xl border border-neutral-200 bg-white p-3">
-            <p className="font-bold" lang="de">
-              {row[0]}
-            </p>
-            <div className="mt-2 flex flex-col gap-2">
-              {row.slice(1).map((cell, i) => {
-                const c = i + 1
-                const k = key(r, c)
-                const res = result?.cells[r]?.[c]
-                return (
-                  <label key={c} className="flex flex-col gap-1">
-                    <span className="flex items-baseline justify-between gap-2 text-xs text-neutral-600">
-                      <span>{data.columns[c]}</span>
-                      {!result && cell !== null && (
-                        <span className="text-sm text-neutral-900" lang="de">
-                          {cell}
-                        </span>
-                      )}
-                    </span>
-                    {res ? (
-                      <span className="flex items-baseline gap-2" lang="de">
-                        <span className="w-5 shrink-0 font-bold" aria-label={res.ok ? 'right' : 'wrong'}>
-                          {res.ok ? '✓' : '✗'}
-                        </span>
-                        <span className={res.ok ? 'text-ok' : 'text-fix line-through'}>{res.given || '(nothing)'}</span>
-                        {!res.ok && <span className="font-bold text-ok">→ {res.expected}</span>}
-                      </span>
-                    ) : (
-                      <input
-                        ref={(el) => {
-                          refs.current[k] = el
-                        }}
-                        value={typed[k] ?? ''}
-                        onChange={(e) => setTyped((t) => ({ ...t, [k]: e.target.value }))}
-                        onFocus={() => setFocus(k)}
-                        lang="de"
-                        autoComplete="off"
-                        autoCorrect="off"
-                        autoCapitalize="off"
-                        spellCheck={false}
-                        aria-label={`${row[0] ?? ''} ${data.columns[c]}`}
-                        className="w-full rounded border-2 border-neutral-900 p-2 text-lg"
-                      />
-                    )}
-                  </label>
-                )
-              })}
-            </div>
-          </section>
-        ))}
-        {!result && (
-          <>
-            <UmlautKeys
-              onKey={(ch) => {
-                if (!focus) return
-                const v = insertAt(refs.current[focus] ?? null, typed[focus] ?? '', ch)
-                setTyped((t) => ({ ...t, [focus]: v }))
-              }}
-            />
-            <div className="flex items-center gap-3">
-              <Button kind="primary" type="submit" disabled={busy}>
-                Check
-              </Button>
-              <p className="text-xs text-neutral-600">Enter in any cell checks the whole table.</p>
-            </div>
-          </>
+      <div className="flex flex-col gap-5">
+        {result && (
+          <Verdict tone={result.passed ? 'ok' : 'fix'}>
+            {result.passed ? passLine(result) : `${result.wrong} ${result.wrong === 1 ? 'cell' : 'cells'} to fix.`}
+          </Verdict>
         )}
-      </form>
 
-      {err && <p className="text-sm">Error: {err}</p>}
+        <form
+          className="flex flex-col gap-3.5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!result && !busy) void submit()
+          }}
+        >
+          {data.rows.map((row, r) => (
+            <section key={r} className="rounded-lg border border-line bg-surface p-5">
+              <p className="font-german text-lg font-semibold text-ink" lang="de">
+                {row[0]}
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-3.5">
+                {row.slice(1).map((cell, i) => {
+                  const c = i + 1
+                  const k = key(r, c)
+                  const res = result?.cells[r]?.[c]
+                  return (
+                    <label key={c} className="flex flex-col gap-1">
+                      <span className="flex items-baseline justify-between gap-2 text-xs text-ink-muted">
+                        <span className="font-medium">{data.columns[c]}</span>
+                        {!result && cell !== null && (
+                          <span className="font-german text-sm font-medium text-ink" lang="de">
+                            {cell}
+                          </span>
+                        )}
+                      </span>
+                      {res ? (
+                        <span className="flex items-baseline gap-2 py-1" lang="de">
+                          <span className={`font-semibold ${res.ok ? 'text-ok' : 'text-fix'}`} aria-label={res.ok ? 'right' : 'wrong'}>
+                            {res.ok ? '✓' : '✗'}
+                          </span>
+                          <span className={`font-german text-base ${res.ok ? 'text-ok' : 'text-fix line-through'}`}>
+                            {res.given || '(nothing)'}
+                          </span>
+                          {!res.ok && <span className="font-german text-base font-semibold text-ok">→ {res.expected}</span>}
+                        </span>
+                      ) : (
+                        <input
+                          ref={(el) => {
+                            refs.current[k] = el
+                          }}
+                          value={typed[k] ?? ''}
+                          onChange={(e) => setTyped((t) => ({ ...t, [k]: e.target.value }))}
+                          onFocus={() => setFocus(k)}
+                          lang="de"
+                          autoComplete="off"
+                          autoCorrect="off"
+                          autoCapitalize="off"
+                          spellCheck={false}
+                          aria-label={`${row[0] ?? ''} ${data.columns[c]}`}
+                          className="font-german w-full rounded-md border border-line-strong bg-canvas/40 px-3 py-2 text-base text-ink focus:border-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-ink/10"
+                        />
+                      )}
+                    </label>
+                  )
+                })}
+              </div>
+            </section>
+          ))}
+          {!result && (
+            <div className="flex flex-col gap-3 pt-1">
+              <UmlautKeys
+                onKey={(ch) => {
+                  if (!focus) return
+                  const v = insertAt(refs.current[focus] ?? null, typed[focus] ?? '', ch)
+                  setTyped((t) => ({ ...t, [focus]: v }))
+                }}
+              />
+              <div className="flex items-center gap-4">
+                <Button kind="primary" type="submit" disabled={busy}>
+                  Check table
+                </Button>
+                <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+                  <Kbd>Enter</Kbd>
+                  <span>in any cell checks the table</span>
+                </span>
+              </div>
+            </div>
+          )}
+        </form>
 
-      {result &&
-        (result.passed ? (
-          <>
-            <NextStep next={{ to: '/recitation', label: 'Back to Pahara' }} />
-            <div>
-              <Button kind="quiet" onClick={again}>
-                Practise again
+        {err && <p className="text-sm text-fix">Error: {err}</p>}
+
+        {result &&
+          (result.passed ? (
+            <NextStep
+              primaryTo="/recitation"
+              primaryLabel="Back to Pahara"
+              secondary={
+                <Button kind="quiet" onClick={again}>
+                  Practise again
+                </Button>
+              }
+            />
+          ) : (
+            <div className="flex items-center gap-3">
+              <button onClick={again} autoFocus className={buttonClass('primary')}>
+                Try again
+              </button>
+              <Button kind="quiet" to="/recitation">
+                Back to Pahara
               </Button>
             </div>
-          </>
-        ) : (
-          <div className="flex items-center gap-3">
-            <button onClick={again} autoFocus className={buttonClass('primary')}>
-              Try again
-            </button>
-            <Button kind="quiet" to="/recitation">
-              Back to Pahara
-            </Button>
-          </div>
-        ))}
+          ))}
+      </div>
     </Column>
   )
 }

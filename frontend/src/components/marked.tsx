@@ -8,9 +8,9 @@ export function marked(text: string, errors: { start: number; end: number }[]): 
     if (e.start < pos || e.end > text.length || e.start >= e.end) return
     if (e.start > pos) out.push(<span key={`t${i}`}>{text.slice(pos, e.start)}</span>)
     out.push(
-      <span key={`e${i}`} data-testid="error-span" className="text-fix">
-        <u className="decoration-fix decoration-wavy decoration-2 underline-offset-4">{text.slice(e.start, e.end)}</u>
-        <sup className="ml-0.5 font-sans text-xs font-bold">{i + 1}</sup>
+      <span key={`e${i}`} data-testid="error-span" className="rounded-sm bg-fix-soft/70 px-0.5 text-fix">
+        <u className="decoration-fix decoration-wavy decoration-[1.5px] underline-offset-4">{text.slice(e.start, e.end)}</u>
+        <sup className="ml-0.5 font-mono text-[11px] font-semibold text-fix">{i + 1}</sup>
       </span>,
     )
     pos = e.end

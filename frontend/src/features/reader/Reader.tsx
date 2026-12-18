@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { Button, NextStep, Page, PageHeader, SectionTitle, Verdict } from '../../components/ui'
-import { buttonClass } from '../../lib/ui'
 import { api } from '../../lib/api'
 import { type AnswerResult, ARTICLE, type Gloss, type Question, type TextDetail, tokens } from '../../lib/reading'
 import { speak, stopSpeaking } from '../../lib/tts'
+import { INPUT_CLASS, SKILL_COLOR } from '../../lib/ui'
 import { DensityMeter } from './ReaderList'
 
 function Toggle(props: { label: string; on: boolean; onChange: (v: boolean) => void }) {
@@ -14,7 +14,11 @@ function Toggle(props: { label: string; on: boolean; onChange: (v: boolean) => v
       type="button"
       aria-pressed={props.on}
       onClick={() => props.onChange(!props.on)}
-      className={`rounded-lg border px-3 py-1.5 text-sm ${props.on ? 'border-neutral-900 bg-neutral-100 font-semibold underline underline-offset-2' : 'border-neutral-300 bg-white'}`}
+      className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
+        props.on
+          ? 'border-ink bg-ink text-white'
+          : 'border-line-strong bg-surface text-ink-secondary hover:border-ink hover:text-ink'
+      }`}
     >
       {props.label}
     </button>
@@ -47,59 +51,76 @@ function GlossPanel(props: { textId: number; word: string; onClose: () => void }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
   return (
     <aside
       role="dialog"
       aria-label={`Meaning of ${props.word}`}
-      className="sticky top-6 flex max-h-[calc(100vh-3rem)] flex-col gap-3 self-start overflow-y-auto rounded-lg border-2 border-neutral-900 bg-white p-4"
+      className="animate-fade sticky top-8 flex max-h-[calc(100vh-4rem)] flex-col gap-4 self-start overflow-y-auto rounded-lg border border-line-strong bg-surface p-5 shadow-[0_2px_10px_rgba(26,25,23,0.06)]"
     >
-      <div className="flex items-start gap-2">
+      <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
         <div className="min-w-0 flex-1">
-          {!gl && !g.isError && <p>Looking up {props.word}…</p>}
-          {g.isError && <p>{(g.error as Error).message}</p>}
+          <p className="text-xs font-semibold" style={{ color: SKILL_COLOR.read }}>
+            Word gloss
+          </p>
+          {!gl && !g.isError && <p className="mt-1 text-sm text-ink-muted">Looking up {props.word}…</p>}
+          {g.isError && <p className="mt-1 text-sm text-fix">{(g.error as Error).message}</p>}
           {gl && (
-            <>
-              <p className="text-xl font-bold" lang="de">
-                {gl.gender ? `${ARTICLE[gl.gender]} ` : ''}
-                {gl.lemma}
-              </p>
-              {!gl.gender && gl.gender_guess && (
-                <p className="text-sm text-neutral-700">
-                  Probably <span lang="de">{ARTICLE[gl.gender_guess]}</span> (a guess from the sentence; check it)
-                </p>
-              )}
-              {gl.plural && (
-                <p className="text-sm text-neutral-700" lang="de">
-                  Plural: {gl.plural}
-                </p>
-              )}
-              <p className="mt-1">{gl.en ?? 'No meaning stored for this word.'}</p>
-            </>
+            <p className="font-german mt-1 text-[1.4rem] font-semibold leading-snug text-ink" lang="de">
+              {gl.gender ? `${ARTICLE[gl.gender]} ` : ''}
+              {gl.lemma}
+            </p>
           )}
         </div>
-        <Button onClick={props.onClose}>Close</Button>
+        <button
+          type="button"
+          onClick={props.onClose}
+          aria-label="Close gloss"
+          className="rounded-md p-1.5 text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
+        >
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
       </div>
+
       {gl && (
-        <div className="flex flex-col gap-2">
-          {gl.in_srs || add.data ? (
-            <p className="text-sm">{add.data && add.data.added ? 'Added to your cards.' : 'Already in your cards.'}</p>
-          ) : (
-            <>
-              {gl.en == null && (
-                <input
-                  value={meaning}
-                  onChange={(e) => setMeaning(e.target.value)}
-                  aria-label="Meaning in English"
-                  placeholder="Type the meaning in English"
-                  className="w-full rounded-lg border-2 border-neutral-900 p-2"
-                />
-              )}
-              <Button onClick={() => add.mutate(gl)} disabled={add.isPending || (gl.en == null && !meaning.trim())}>
-                Add to my cards
-              </Button>
-              {add.isError && <p className="text-sm">{(add.error as Error).message}</p>}
-            </>
+        <div className="flex flex-col gap-3">
+          {!gl.gender && gl.gender_guess && (
+            <p className="text-xs text-ink-secondary">
+              Probably <span className="font-german font-semibold" lang="de">{ARTICLE[gl.gender_guess]}</span> (inferred from sentence; verify)
+            </p>
           )}
+          {gl.plural && (
+            <p className="text-xs text-ink-muted" lang="de">
+              Plural: <span className="font-german text-sm text-ink">{gl.plural}</span>
+            </p>
+          )}
+          <p className="text-[0.95rem] leading-relaxed text-ink">{gl.en ?? 'No stored meaning for this word yet.'}</p>
+
+          <div className="flex flex-col gap-2.5 border-t border-line pt-3">
+            {gl.in_srs || add.data ? (
+              <p className="text-xs font-semibold text-ok">
+                {add.data && add.data.added ? 'Added to your Sabaq cards.' : 'Already in your study deck.'}
+              </p>
+            ) : (
+              <>
+                {gl.en == null && (
+                  <input
+                    value={meaning}
+                    onChange={(e) => setMeaning(e.target.value)}
+                    aria-label="Meaning in English"
+                    placeholder="Meaning in English"
+                    className={`${INPUT_CLASS} py-2 text-sm`}
+                  />
+                )}
+                <Button kind="primary" onClick={() => add.mutate(gl)} disabled={add.isPending || (gl.en == null && !meaning.trim())}>
+                  Add to my cards
+                </Button>
+                {add.isError && <p className="text-xs text-fix">{(add.error as Error).message}</p>}
+              </>
+            )}
+          </div>
         </div>
       )}
     </aside>
@@ -115,38 +136,40 @@ function QuestionView(props: {
   const { q, given, result } = props
   const locked = !!result
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-white p-4">
-      <p className="font-semibold" lang="de">
+    <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-5">
+      <p className="font-german text-[1.08rem] font-semibold text-ink" lang="de">
         {q.prompt}
       </p>
       {q.kind === 'match' ? (
-        q.left.map((l, i) => (
-          <label key={i} className="flex flex-col gap-1 text-sm" lang="de">
-            {l}
-            <select
-              value={given[i] ?? ''}
-              disabled={locked}
-              aria-label={l}
-              onChange={(e) => {
-                const next = [...given]
-                next[i] = Number(e.target.value)
-                props.onChange(next)
-              }}
-              className="rounded border border-neutral-400 bg-white p-2 text-base"
-            >
-              <option value="" disabled>
-                Choose
-              </option>
-              {q.options.map((o, j) => (
-                <option key={j} value={j}>
-                  {o}
+        <div className="flex flex-col gap-2.5">
+          {q.left.map((l, i) => (
+            <label key={i} className="flex flex-col gap-1 text-sm text-ink-secondary" lang="de">
+              <span className="font-german text-base text-ink">{l}</span>
+              <select
+                value={given[i] ?? ''}
+                disabled={locked}
+                aria-label={l}
+                onChange={(e) => {
+                  const next = [...given]
+                  next[i] = Number(e.target.value)
+                  props.onChange(next)
+                }}
+                className={`${INPUT_CLASS} py-2 text-sm`}
+              >
+                <option value="" disabled>
+                  Choose
                 </option>
-              ))}
-            </select>
-          </label>
-        ))
+                {q.options.map((o, j) => (
+                  <option key={j} value={j}>
+                    {o}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
       ) : (
-        <div className={`flex gap-2 ${q.kind === 'mc' ? 'flex-col' : ''}`}>
+        <div className={`flex gap-2.5 ${q.kind === 'mc' ? 'flex-col' : ''}`}>
           {q.options.map((o, j) => (
             <button
               key={j}
@@ -154,7 +177,11 @@ function QuestionView(props: {
               disabled={locked}
               aria-pressed={given[0] === j}
               onClick={() => props.onChange([j])}
-              className={`flex-1 rounded-lg border px-3 py-2 text-left ${given[0] === j ? 'border-2 border-neutral-900 bg-neutral-100 font-semibold' : 'border-neutral-300 bg-white'}`}
+              className={`font-german flex-1 rounded-md border px-4 py-2.5 text-left text-base transition-colors duration-150 ${
+                given[0] === j
+                  ? 'border-ink bg-ink font-semibold text-white'
+                  : 'border-line-strong bg-surface text-ink hover:border-ink hover:bg-canvas'
+              }`}
               lang="de"
             >
               {o}
@@ -163,13 +190,13 @@ function QuestionView(props: {
         </div>
       )}
       {result && (
-        <div className="text-sm" data-testid={`answer-${q.id}`}>
+        <div data-testid={`answer-${q.id}`}>
           {result.correct ? (
-            <Verdict kind="right" />
+            <Verdict tone="ok">Right.</Verdict>
           ) : (
-            <Verdict kind="wrong">
+            <Verdict tone="fix">
               <span lang="de">
-                Answer:{' '}
+                Expected:{' '}
                 {q.kind === 'match'
                   ? q.left.map((l, i) => `${l} → ${q.options[result.answer[i]]}`).join('; ')
                   : q.options[result.answer[0]]}
@@ -207,8 +234,20 @@ export function Reader() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['texts'] }),
   })
 
-  if (error) return <p>Error: {(error as Error).message}</p>
-  if (!data) return <p>Loading…</p>
+  if (error) {
+    return (
+      <Page>
+        <p className="text-sm text-fix">Error: {(error as Error).message}</p>
+      </Page>
+    )
+  }
+  if (!data) {
+    return (
+      <Page>
+        <p className="text-sm text-ink-muted">Loading text…</p>
+      </Page>
+    )
+  }
 
   const result = check.data ?? data.result
   const rightCount = result ? result.results.filter((r) => r.correct).length : 0
@@ -228,25 +267,28 @@ export function Reader() {
       else n.add(i)
       return n
     })
+
   return (
     <Page wide>
-      <div className={`grid w-full justify-center gap-8 ${word ? 'grid-cols-[minmax(0,1fr)_320px]' : 'grid-cols-[minmax(0,720px)]'}`}>
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className={`grid w-full justify-center gap-8 ${word ? 'grid-cols-[minmax(0,1fr)_320px]' : 'grid-cols-[minmax(0,740px)]'}`}>
+        <div className="flex min-w-0 flex-col gap-6">
           <PageHeader
+            backTo="/read"
+            backLabel="Lesen"
             title={data.title}
-            subtitle={`${data.level} · ${data.density.words} words`}
-            back={{ to: '/read', label: 'Back to Lesen' }}
+            subtitle={`${data.level} · ${data.density.words} words · Click any German word to look it up or save it.`}
           />
-          <details className="text-sm">
-            <summary className="cursor-pointer text-neutral-700 underline">Details</summary>
-            <div className="mt-2">
+
+          <details className="-mt-3 text-xs text-ink-muted">
+            <summary className="cursor-pointer font-semibold text-ink-secondary hover:text-ink">Vocabulary density</summary>
+            <div className="mt-2 max-w-[420px]">
               <DensityMeter pct={data.density.known_pct} unknown={data.density.unknown.length} />
             </div>
           </details>
 
           {data.status === 'needs_review' && (
-            <div className="rounded-xl border border-warn/30 bg-warn-soft p-3 text-sm">
-              <p className="font-semibold">Needs check: the grammar check flagged this text. Read with care.</p>
+            <div className="rounded-lg border border-warn-line bg-warn-soft p-4 text-sm text-warn">
+              <p className="font-semibold">Grammar check flagged this text. Read with care.</p>
               <ul className="mt-1 list-disc pl-5">
                 {data.review_notes.map((n, i) => (
                   <li key={i}>{n}</li>
@@ -255,47 +297,65 @@ export function Reader() {
             </div>
           )}
 
-          <section className="flex flex-wrap items-center gap-2" aria-label="Reading options">
-            <Toggle label="Text" on={showText} onChange={setShowText} />
+          {/* Clean Reading Studio Controls */}
+          <section className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-4 py-3" aria-label="Reading options">
+            <Toggle label="Show text" on={showText} onChange={setShowText} />
             <Toggle label="English under" on={interlinear} onChange={setInterlinear} />
-            <div className="flex overflow-hidden rounded-lg border border-neutral-300" role="group" aria-label="Speed">
+            <div className="inline-flex overflow-hidden rounded-md border border-line-strong" role="group" aria-label="Speed">
               {[0.75, 1].map((r) => (
                 <button
                   key={r}
+                  type="button"
                   aria-pressed={rate === r}
                   onClick={() => setRate(r)}
-                  className={`px-3 py-1.5 text-sm ${rate === r ? 'bg-neutral-100 font-semibold underline underline-offset-2' : 'bg-white'}`}
+                  className={`num px-2.5 py-1.5 font-mono text-xs font-medium transition-colors duration-150 ${
+                    rate === r ? 'bg-ink text-white' : 'bg-surface text-ink-secondary hover:bg-canvas hover:text-ink'
+                  }`}
                 >
                   {r}×
                 </button>
               ))}
             </div>
-            <Button onClick={() => say(data.sentences.map((s) => s.de).join(' '))}>Listen to all</Button>
-            <Button onClick={stopSpeaking}>Stop</Button>
+            <div className="ml-auto flex items-center gap-2">
+              <Button kind="secondary" className="py-1.5 text-xs" onClick={() => say(data.sentences.map((s) => s.de).join(' '))}>
+                Listen to all
+              </Button>
+              <Button kind="quiet" className="py-1.5 text-xs" onClick={stopSpeaking}>
+                Stop
+              </Button>
+            </div>
           </section>
-          {noVoice && <p className="text-sm">No German voice on this device. Read the text instead.</p>}
-          {!showText && <p className="text-sm text-neutral-700">Text hidden. Listen, then answer below.</p>}
 
-          <article className="flex flex-col gap-3 text-lg leading-relaxed">
+          {noVoice && <p className="text-xs text-ink-muted">No German voice on this device. Read the text directly.</p>}
+          {!showText && <p className="text-sm text-ink-secondary">Text hidden. Listen, then answer below.</p>}
+
+          {/* Book-Grade Reading Sheet */}
+          <article className="flex flex-col gap-5 rounded-lg border border-line bg-surface px-8 py-7">
             {data.sentences.map((s, i) => (
-              <div key={i} className="group flex items-start gap-3">
+              <div key={i} className="group flex items-start gap-4">
                 <button
+                  type="button"
                   onClick={() => say(s.de)}
                   aria-label={`Play sentence ${i + 1}`}
-                  className={`mt-1 shrink-0 text-sm ${buttonClass('quiet')}`}
+                  title={`Play sentence ${i + 1}`}
+                  className="mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-canvas text-ink-muted transition-colors duration-150 hover:border-ink hover:text-ink"
                 >
-                  Play {i + 1}
+                  <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
                 </button>
                 {showText && (
                   <div className="min-w-0 flex-1">
-                    <p lang="de">
+                    <p className="font-german text-[1.22rem] leading-[1.82] text-ink" lang="de">
                       {tokens(s.de).map((t, j) =>
                         t.word ? (
                           <button
                             key={j}
                             type="button"
                             onClick={() => setWord(t.text)}
-                            className="rounded hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-neutral-900"
+                            className={`inline cursor-pointer rounded-[2px] p-0 align-baseline transition-colors duration-100 hover:bg-note focus-visible:outline-2 focus-visible:outline-ink ${
+                              word === t.text ? 'bg-accent-soft text-accent underline decoration-1 underline-offset-4' : ''
+                            }`}
                           >
                             {t.text}
                           </button>
@@ -308,24 +368,26 @@ export function Reader() {
                         onClick={() => toggleEn(i)}
                         aria-label={`Translate sentence ${i + 1}`}
                         aria-pressed={shownEn.has(i)}
-                        className="ml-2 rounded border border-neutral-300 bg-white px-1.5 align-middle text-xs text-neutral-700 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus:opacity-100"
+                        className="ml-2 inline-block rounded border border-line-strong bg-canvas px-1.5 py-0.5 align-middle font-sans text-[11px] font-medium text-ink-muted opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 focus:opacity-100"
                       >
                         EN
                       </button>
                     </p>
-                    {(interlinear || shownEn.has(i)) && <p className="text-base text-neutral-600">{s.en}</p>}
+                    {(interlinear || shownEn.has(i)) && (
+                      <p className="mt-1 text-sm leading-relaxed text-ink-muted">{s.en}</p>
+                    )}
                   </div>
                 )}
               </div>
             ))}
           </article>
 
-          <p className="text-xs text-neutral-600">
+          <p className="text-xs text-ink-muted">
             {data.credit} · {data.licence}
             {data.source_url && (
               <>
                 {' · '}
-                <a href={data.source_url} target="_blank" rel="noreferrer" className="underline">
+                <a href={data.source_url} target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-ink">
                   Source (opens site)
                 </a>
               </>
@@ -333,8 +395,8 @@ export function Reader() {
           </p>
 
           {data.questions.length > 0 && (
-            <section className="flex flex-col gap-3">
-              <SectionTitle>Questions</SectionTitle>
+            <section className="flex flex-col gap-3.5 pt-2">
+              <SectionTitle meta={`${data.questions.length} questions`}>Comprehension check</SectionTitle>
               {data.questions.map((q) => (
                 <QuestionView
                   key={q.id}
@@ -346,8 +408,10 @@ export function Reader() {
               ))}
               {result ? (
                 <NextStep
+                  primaryTo="/read"
+                  primaryLabel="Back to Lesen"
                   message={
-                    <p className="font-semibold">
+                    <p className="num font-semibold text-ink">
                       {rightCount} of {result.results.length} {result.results.length === 1 ? 'question' : 'questions'} right.
                     </p>
                   }
@@ -355,16 +419,17 @@ export function Reader() {
               ) : (
                 <div>
                   <Button kind="primary" onClick={() => check.mutate()} disabled={!allAnswered || check.isPending}>
-                    Check
+                    Check answers
                   </Button>
                 </div>
               )}
-              {check.isError && <p className="text-sm">{(check.error as Error).message}</p>}
+              {check.isError && <p className="text-sm text-fix">{(check.error as Error).message}</p>}
             </section>
           )}
+
           {data.questions.length === 0 &&
             (markRead.isSuccess ? (
-              <NextStep message={<p className="font-semibold">Marked as read.</p>} />
+              <NextStep primaryTo="/read" primaryLabel="Back to Lesen" message={<p className="font-semibold text-ink">Marked as read.</p>} />
             ) : (
               <div>
                 <Button kind="primary" onClick={() => markRead.mutate()} disabled={markRead.isPending}>
@@ -372,7 +437,7 @@ export function Reader() {
                 </Button>
               </div>
             ))}
-          {markRead.isError && <p className="text-sm">{(markRead.error as Error).message}</p>}
+          {markRead.isError && <p className="text-sm text-fix">{(markRead.error as Error).message}</p>}
         </div>
 
         {word && <GlossPanel key={word} textId={data.id} word={word} onClose={closeGloss} />}

@@ -1,177 +1,275 @@
-import type { ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { Link } from 'react-router'
-import { buttonClass, type ButtonKind, SKILL_COLOR, type Skill } from '../lib/ui'
+import { buttonClass, SKILL_COLOR, SKILL_LABEL, TONE_SURFACE, TONE_TEXT, type ButtonKind, type Skill, type Tone } from '../lib/ui'
 
-/** Page title, one plain subtitle, optional back link. */
-export function PageHeader(props: {
+/** Standard desktop page container: editorial breathing room inside the study rail. */
+export function Page({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+  return <div className={`mx-auto w-full px-10 py-9 ${wide ? 'max-w-[1120px]' : 'max-w-[960px]'}`}>{children}</div>
+}
+
+/** Focused single-column workspace for drills, cards, recitation, and dictation. */
+export function Column({ children }: { children: ReactNode }) {
+  return <div className="mx-auto w-full max-w-[700px] px-8 py-9">{children}</div>
+}
+
+export function PageHeader({
+  title,
+  subtitle,
+  backTo,
+  backLabel = 'Back',
+  meta,
+  right,
+}: {
   title: string
   subtitle?: string
-  back?: { to: string; label: string }
-  actions?: ReactNode
+  backTo?: string
+  backLabel?: string
+  meta?: ReactNode
+  right?: ReactNode
 }) {
   return (
-    <header className="mb-6 flex items-start justify-between gap-4">
-      <div className="min-w-0">
-        {props.back && (
-          <Link to={props.back.to} className="mb-1 inline-block text-sm text-neutral-600 underline">
-            {props.back.label}
+    <header className="mb-7 border-b border-line pb-5">
+      {backTo && (
+        <div className="mb-2.5">
+          <Link
+            to={backTo}
+            className="inline-flex items-center gap-1.5 text-sm text-ink-muted transition-colors duration-150 hover:text-ink"
+          >
+            <span aria-hidden="true">←</span>
+            <span>{backLabel}</span>
           </Link>
-        )}
-        <h1 className="text-2xl font-bold tracking-tight">{props.title}</h1>
-        {props.subtitle && <p className="text-neutral-600">{props.subtitle}</p>}
+        </div>
+      )}
+      <div className="flex items-end justify-between gap-6">
+        <div className="min-w-0">
+          <h1 className="font-serif text-[1.95rem] font-semibold leading-tight tracking-[-0.015em] text-ink">
+            {title}
+          </h1>
+          {subtitle && <p className="mt-1.5 max-w-[66ch] text-[0.95rem] text-ink-secondary">{subtitle}</p>}
+          {meta && <div className="mt-2 text-xs text-ink-muted">{meta}</div>}
+        </div>
+        {right && <div className="shrink-0">{right}</div>}
       </div>
-      {props.actions}
     </header>
   )
 }
 
-/** One heading style for sections inside a page. */
-export function SectionTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
+export function SectionTitle({
+  children,
+  meta,
+  hint,
+  action,
+  className = '',
+}: {
+  children: ReactNode
+  meta?: ReactNode
+  hint?: ReactNode
+  action?: ReactNode
+  className?: string
+}) {
   return (
-    <div className="mb-3">
-      <h2 className="text-lg font-bold tracking-tight">{children}</h2>
-      {hint && <p className="text-sm text-neutral-600">{hint}</p>}
+    <div className={`flex flex-col gap-1 ${className}`}>
+      <div className="flex items-baseline justify-between gap-4">
+        <div className="flex items-baseline gap-2.5">
+          <h2 className="text-sm font-semibold text-ink">{children}</h2>
+          {meta && <span className="num text-xs text-ink-muted">{meta}</span>}
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+      {hint && <p className="text-sm text-ink-secondary">{hint}</p>}
     </div>
   )
 }
 
-/** White box with a soft edge. `skill` adds a coloured strip on the left. */
-export function Card({ children, skill, className = '' }: { children: ReactNode; skill?: Skill; className?: string }) {
+export function Card({
+  children,
+  className = '',
+  skill,
+  tone,
+}: {
+  children: ReactNode
+  className?: string
+  skill?: Skill
+  tone?: Tone
+}) {
+  const border = tone ? TONE_SURFACE[tone].split(' ').find((c) => c.startsWith('border-')) ?? 'border-line' : 'border-line'
   return (
-    <div
-      className={`rounded-xl border border-neutral-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${className}`}
-      style={skill ? { borderLeft: `4px solid ${SKILL_COLOR[skill]}` } : undefined}
-    >
+    <div className={`rounded-lg border ${border} bg-surface p-6 ${className}`}>
+      {skill && (
+        <p className="mb-2.5 text-xs font-semibold" style={{ color: SKILL_COLOR[skill] }}>
+          {SKILL_LABEL[skill]}
+        </p>
+      )}
       {children}
     </div>
   )
 }
 
-/** A button or, with `to`, a link that looks like one. Exactly one primary per screen: the next action. */
-export function Button(props: {
-  kind?: ButtonKind
-  to?: string
-  onClick?: () => void
-  type?: 'button' | 'submit'
-  disabled?: boolean
-  children: ReactNode
-  title?: string
-}) {
-  const cls = buttonClass(props.kind)
-  if (props.to) {
+export function Button({
+  kind = 'secondary',
+  className = '',
+  type = 'button',
+  to,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: ButtonKind; to?: string }) {
+  if (to) {
     return (
-      <Link to={props.to} className={cls} title={props.title}>
-        {props.children}
+      <Link to={to} title={rest.title} className={`${buttonClass(kind)} ${className}`}>
+        {children}
       </Link>
     )
   }
   return (
-    <button type={props.type ?? 'button'} className={cls} onClick={props.onClick} disabled={props.disabled} title={props.title}>
-      {props.children}
+    <button type={type} className={`${buttonClass(kind)} ${className}`} {...rest}>
+      {children}
     </button>
   )
 }
 
-/** "Ustad says": the tutor's voice. Used for the daily note, teaching points and empty states. */
-export function TutorNote({ children, title = 'Ustad' }: { children: ReactNode; title?: string }) {
+/** Short tutor briefing on warm archival paper. No thick stripes, no uppercase micro-labels. */
+export function TutorNote({ children, label = 'Ustad' }: { children: ReactNode; label?: string }) {
   return (
-    <aside className="rounded-xl border border-neutral-200 bg-note p-5" style={{ borderLeft: '4px solid #171717' }}>
-      <p className="mb-1 text-xs font-bold uppercase tracking-wider text-neutral-700">{title}</p>
-      <div className="flex flex-col gap-2">{children}</div>
-    </aside>
+    <div className="rounded-lg border border-line bg-note px-5 py-4 text-[0.95rem] leading-relaxed text-ink">
+      <p className="mb-1 font-serif text-xs font-semibold text-ink-secondary">{label}</p>
+      <div>{children}</div>
+    </div>
   )
 }
 
-/** The end of an exercise: one line of feedback and where to go next. */
-export function NextStep({ message, next, back = { to: '/', label: 'Back to Today' } }: {
+export function NextStep({
+  message,
+  primaryTo = '/',
+  primaryLabel = 'Back to today',
+  secondary,
+}: {
   message?: ReactNode
-  next?: { to: string; label: string }
-  back?: { to: string; label: string } | null
+  primaryTo?: string
+  primaryLabel?: string
+  secondary?: ReactNode
 }) {
   return (
-    <div className="mt-4 flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-5">
-      {message && <div>{message}</div>}
+    <div className="animate-fade flex flex-col gap-4 rounded-lg border border-line bg-surface p-6">
+      {message && <div className="text-base text-ink">{message}</div>}
       <div className="flex flex-wrap items-center gap-3">
-        {next && <Button kind="primary" to={next.to}>{next.label}</Button>}
-        {back && <Button kind={next ? 'quiet' : 'primary'} to={back.to}>{back.label}</Button>}
+        <Link to={primaryTo} className={buttonClass('primary')}>
+          {primaryLabel}
+        </Link>
+        {secondary}
       </div>
     </div>
   )
 }
 
-type Tone = 'neutral' | 'ok' | 'fix' | 'warn' | 'accent'
-const CHIP: Record<Tone, string> = {
-  neutral: 'border-neutral-300 bg-white text-neutral-700',
-  ok: 'border-ok/30 bg-ok-soft text-ok font-semibold',
-  fix: 'border-fix/30 bg-fix-soft text-fix font-semibold',
-  warn: 'border-warn/30 bg-warn-soft text-warn font-semibold',
-  accent: 'border-accent/30 bg-accent-soft text-accent font-semibold',
+/** Unboxed typographic status text. Always conveys state via words, weight, and underline so it stays readable in B/W. */
+export function StatusChip({ tone = 'neutral', children }: { tone?: Tone | 'accent'; children: ReactNode }) {
+  const color = tone === 'accent' ? 'text-accent' : TONE_TEXT[tone]
+  const emphasis =
+    tone === 'neutral'
+      ? 'font-medium'
+      : 'font-semibold underline decoration-1 underline-offset-4'
+  return <span className={`inline-block whitespace-nowrap text-xs ${color} ${emphasis}`}>{children}</span>
 }
 
-/** Short status word. The word carries the meaning; the colour only helps. */
-export function StatusChip({ children, tone = 'neutral' }: { children: ReactNode; tone?: Tone }) {
-  return <span className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs ${CHIP[tone]}`}>{children}</span>
-}
+export { StatusChip as StatusPill }
 
-/** Older name kept for existing screens. */
-export function StatusPill({ children, strong }: { children: ReactNode; strong?: boolean }) {
-  return <StatusChip tone={strong ? 'ok' : 'neutral'}>{children}</StatusChip>
-}
-
-/** One verdict style for every exercise: Right / Almost / Not yet. */
-export function Verdict({ kind, children }: { kind: 'right' | 'almost' | 'wrong'; children?: ReactNode }) {
-  const map = {
-    right: { word: 'Right.', cls: 'bg-ok-soft text-ok border-ok/30' },
-    almost: { word: 'Almost.', cls: 'bg-warn-soft text-warn border-warn/30' },
-    wrong: { word: 'Not yet.', cls: 'bg-fix-soft text-fix border-fix/30' },
-  }[kind]
+/** One-line outcome banner after grading an answer. */
+export function Verdict({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
-    <div className={`rounded-lg border px-4 py-3 ${map.cls}`} role="status">
-      <span className="font-bold">{map.word}</span>
-      {children && <span className="ml-2 text-neutral-900">{children}</span>}
+    <div role="status" className={`rounded-md border px-4 py-2.5 text-sm font-semibold ${TONE_SURFACE[tone]}`}>
+      {children}
     </div>
   )
 }
 
-/** One row of a list: title, status line, optional right-hand text. The whole row is a link when `to` is set. */
-export function ListRow(props: {
-  title: string
-  sub?: string
-  status?: string
+/** Tactile monospace keycap for keyboard shortcuts. */
+export function Kbd({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="inline-flex items-center rounded border border-line-strong bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none text-ink-secondary">
+      {children}
+    </kbd>
+  )
+}
+
+/** Thin linear progress bar for focused study sessions. */
+export function SessionProgress({ done, total, label }: { done: number; total: number; label?: string }) {
+  const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between text-xs text-ink-muted">
+        <span>{label ?? 'Session'}</span>
+        <span className="num font-mono">
+          {done} / {total}
+        </span>
+      </div>
+      <div className="h-1 w-full overflow-hidden rounded-full bg-subtle" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>
+        <div className="h-full bg-ink transition-[width] duration-200" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  )
+}
+
+/** Structured study ledger row used on Today, Grammatik, Lesen, Hören, Sprechen, and Ghalti. */
+export function ListRow({
+  title,
+  sub,
+  status,
+  to,
+  onClick,
+  right,
+  skill,
+  active,
+}: {
+  title: ReactNode
+  sub?: ReactNode
+  status?: ReactNode
   to?: string
+  onClick?: () => void
   right?: ReactNode
-  muted?: boolean
   skill?: Skill
+  active?: boolean
 }) {
   const body = (
     <>
       <div className="min-w-0 flex-1">
-        <p className="font-semibold">
-          {props.title}
-          {props.sub && <span className="ml-2 text-sm font-normal text-neutral-600">{props.sub}</span>}
-        </p>
-        {props.status && <p className="truncate text-sm text-neutral-700">{props.status}</p>}
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="font-semibold text-ink">{title}</span>
+          {sub && <span className="text-sm text-ink-muted">{sub}</span>}
+        </div>
       </div>
-      {props.right}
+      {status && (
+        <div className="num shrink-0 text-right text-sm text-ink-secondary">
+          {status}
+        </div>
+      )}
+      {skill && !right && (
+        <span className="shrink-0 text-xs font-medium" style={{ color: SKILL_COLOR[skill] }}>
+          {SKILL_LABEL[skill]}
+        </span>
+      )}
+      {right && <div className="shrink-0">{right}</div>}
     </>
   )
-  const cls = `flex items-center gap-4 rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${props.muted ? 'opacity-60' : ''}`
-  const style = props.skill ? { borderLeft: `4px solid ${SKILL_COLOR[props.skill]}` } : undefined
-  return props.to ? (
-    <Link to={props.to} style={style} className={`${cls} hover:border-neutral-400 focus-visible:outline-2 focus-visible:outline-neutral-900`}>
-      {body}
-    </Link>
-  ) : (
-    <div className={cls} style={style}>{body}</div>
-  )
-}
 
-/** Centered 720 px column for exercise screens. */
-export function Column({ children }: { children: ReactNode }) {
-  return <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4">{children}</div>
-}
+  const cls = `flex w-full items-center gap-4 rounded-lg border px-4 py-3.5 text-left transition-colors duration-150 ${
+    active
+      ? 'border-ink bg-surface'
+      : 'border-line bg-surface hover:border-line-strong hover:bg-canvas/40'
+  }`
 
-/** Page width wrapper: `narrow` 720 px for exercises and lists, `wide` 1040 px for overviews. Always centred. */
-export function Page({ children, wide }: { children: ReactNode; wide?: boolean }) {
-  return <div className={`mx-auto w-full ${wide ? 'max-w-[1040px]' : 'max-w-[720px]'}`}>{children}</div>
+  if (to) {
+    return (
+      <Link to={to} className={`${cls} focus-visible:outline-2 focus-visible:outline-ink`}>
+        {body}
+      </Link>
+    )
+  }
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={`${cls} focus-visible:outline-2 focus-visible:outline-ink`}>
+        {body}
+      </button>
+    )
+  }
+  return <div className={cls}>{body}</div>
 }

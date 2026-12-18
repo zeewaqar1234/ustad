@@ -1,52 +1,58 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Button } from '../components/ui'
+import { Button, Card } from '../components/ui'
 import { api } from '../lib/api'
+import { INPUT_CLASS } from '../lib/ui'
 
-export function Login() {
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const qc = useQueryClient()
+export function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
   const nav = useNavigate()
+  const [password, setPassword] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setErr(null)
+    setBusy(true)
+    try {
+      await api('/auth/login', { password })
+      onLoggedIn()
+      nav('/', { replace: true })
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-page pt-32">
-    <form
-      className="mx-auto flex w-[360px] flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-6"
-      onSubmit={async (e) => {
-        e.preventDefault()
-        setError(null)
-        try {
-          await api('/auth/login', { password })
-          await qc.invalidateQueries()
-          nav('/')
-        } catch (err) {
-          setError((err as Error).message)
-        }
-      }}
-    >
-      <h1 className="text-3xl font-bold">Ustad</h1>
-      <label className="text-sm" htmlFor="pw">
-        Password
-      </label>
-      <input
-        id="pw"
-        type="password"
-        autoComplete="current-password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        className="rounded-lg border-2 border-neutral-900 p-2 text-lg"
-      />
-      {error && (
-        <p role="alert" className="font-semibold text-fix">
-          {error}
-        </p>
-      )}
-      <Button kind="primary" type="submit">
-        Log in
-      </Button>
-    </form>
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-6">
+      <div className="w-full max-w-[400px]">
+        <div className="mb-6">
+          <h1 className="font-serif text-[2rem] font-semibold tracking-tight text-ink">Ustad</h1>
+          <p className="mt-1 text-sm text-ink-secondary">Personal German study studio · Goethe B1/B2</p>
+        </div>
+
+        <Card>
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-ink-secondary">
+              Password
+              <input
+                type="password"
+                autoFocus
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={INPUT_CLASS}
+                placeholder="Enter password"
+              />
+            </label>
+            {err && <p className="text-sm font-medium text-fix">{err}</p>}
+            <Button type="submit" kind="primary" disabled={busy} className="w-full">
+              {busy ? 'Signing in…' : 'Sign in'}
+            </Button>
+          </form>
+        </Card>
+      </div>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Page, PageHeader, SectionTitle } from '../../components/ui'
-import { buttonClass } from '../../lib/ui'
+import { Button, Card, Page, PageHeader, SectionTitle } from '../../components/ui'
+import { INPUT_CLASS } from '../../lib/ui'
 import { embedUrl, youtubeId } from './youtube'
 
 interface Source {
@@ -10,7 +10,6 @@ interface Source {
   licence: string
 }
 
-// docs/content_sources.md §11. Site and section pages only; nothing is copied into the app here.
 const GROUPS: { title: string; note: string; items: Source[] }[] = [
   {
     title: 'Free to store with credit',
@@ -109,72 +108,76 @@ function YouTubeBox() {
   const [id, setId] = useState<string | null>(null)
   const [bad, setBad] = useState(false)
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-white p-4">
-      <h2 className="font-semibold">Watch a YouTube video here</h2>
-      <p className="text-sm text-neutral-700">Paste a link. German captions are switched on in the player.</p>
-      <div className="flex gap-2">
+    <Card className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-sm font-semibold text-ink">Watch a YouTube video here</h2>
+        <p className="mt-0.5 text-xs text-ink-secondary">Paste a link. German captions are enabled in the embedded player.</p>
+      </div>
+      <div className="flex gap-2.5">
         <input
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           aria-label="YouTube link"
           placeholder="https://www.youtube.com/watch?v=…"
-          className="min-w-0 flex-1 rounded-lg border-2 border-neutral-900 p-2"
+          className={INPUT_CLASS}
         />
-        <button
+        <Button
           onClick={() => {
             const v = youtubeId(url)
             setId(v)
             setBad(!v)
           }}
-          className={buttonClass('secondary')}
         >
           Open
-        </button>
+        </Button>
       </div>
-      {bad && <p className="text-sm">That is not a YouTube video link.</p>}
+      {bad && <p className="text-xs font-medium text-fix">That is not a valid YouTube video link.</p>}
       {id && (
-        <div className="aspect-video w-full">
+        <div className="aspect-video w-full overflow-hidden rounded-md border border-line">
           <iframe
             title="YouTube video"
             src={embedUrl(id)}
-            className="h-full w-full rounded"
+            className="h-full w-full"
             allow="encrypted-media; picture-in-picture"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
           />
         </div>
       )}
-    </section>
+    </Card>
   )
 }
 
 export function Sources() {
   return (
     <Page>
-      <div className="flex flex-col gap-4">
-        <PageHeader
-          title="Sources"
-          subtitle="Where to find German to read, hear and watch. This app is private: nothing here may be shared."
-          back={{ to: '/listen', label: 'Back to Hören' }}
-        />
+      <PageHeader
+        backTo="/listen"
+        backLabel="Hören"
+        title="Sources"
+        subtitle="Trusted German reading, audio, and video sources for private study."
+      />
+      <div className="flex flex-col gap-7">
         {GROUPS.map((g) => (
-          <section key={g.title} className="flex flex-col gap-2">
+          <section key={g.title} className="flex flex-col gap-2.5">
             <SectionTitle hint={g.note}>{g.title}</SectionTitle>
-            {g.items.map((s) => (
-              <a
-                key={s.name}
-                href={s.url}
-                target="_blank"
-                rel="noreferrer"
-                className="flex flex-col rounded-xl border border-neutral-200 bg-white px-4 py-3 hover:border-neutral-400 focus-visible:outline-2 focus-visible:outline-neutral-900"
-              >
-                <span className="font-semibold">
-                  {s.name} <span className="font-normal text-neutral-600">(opens site)</span>
-                </span>
-                <span className="text-sm">{s.use}</span>
-                <span className="text-xs text-neutral-600">{s.licence}</span>
-              </a>
-            ))}
+            <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+              {g.items.map((s) => (
+                <a
+                  key={s.name}
+                  href={s.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex flex-col gap-0.5 px-5 py-3.5 transition-colors duration-150 hover:bg-canvas/60 focus-visible:outline-2 focus-visible:outline-ink"
+                >
+                  <span className="font-semibold text-ink">
+                    {s.name} <span className="font-normal text-ink-muted">↗</span>
+                  </span>
+                  <span className="text-sm text-ink-secondary">{s.use}</span>
+                  <span className="text-xs text-ink-muted">{s.licence}</span>
+                </a>
+              ))}
+            </div>
           </section>
         ))}
         <YouTubeBox />

@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Button, NextStep, Page, PageHeader } from '../../components/ui'
-import { GLOSSARY } from '../../lib/ui'
+import { Button, Card, Column, NextStep, PageHeader, SessionProgress } from '../../components/ui'
 import { api } from '../../lib/api'
 import { speak } from '../../lib/tts'
+import { GLOSSARY, SKILL_COLOR } from '../../lib/ui'
 import type { ShadowResult, ShadowSentence } from '../../lib/voice'
 import { ShadowScore } from './ShadowScore'
 import { TalkInput, type SendMeta } from './TalkInput'
@@ -22,37 +22,56 @@ export function Shadowing() {
   const [err, setErr] = useState<string | null>(null)
   const [noAudio, setNoAudio] = useState(false)
 
-  if (error) return <p>Error: {(error as Error).message}</p>
-  if (!data) return <p>Loading…</p>
-  const subtitle = `${GLOSSARY.Takrar[0].toUpperCase()}${GLOSSARY.Takrar.slice(1)}.`
-  const back = { to: '/voice', label: 'Back to Sprechen' }
-  if (!data.sentences.length)
+  if (error) {
     return (
-      <Page>
-        <div className="flex flex-col gap-4">
-          <PageHeader title="Takrar" subtitle={subtitle} back={back} />
-          <p className="rounded-xl border border-neutral-200 bg-white p-4">
-            No sentences yet. Do today's lesson (Sabaq) first; its sentences come here.
-          </p>
-        </div>
-      </Page>
+      <Column>
+        <p className="text-sm text-fix">Error: {(error as Error).message}</p>
+      </Column>
     )
+  }
+  if (!data) {
+    return (
+      <Column>
+        <p className="text-sm text-ink-muted">Loading Takrar sentences…</p>
+      </Column>
+    )
+  }
+  const subtitle = `${GLOSSARY.Takrar[0].toUpperCase()}${GLOSSARY.Takrar.slice(1)}. No clock.`
+
+  if (!data.sentences.length) {
+    return (
+      <Column>
+        <PageHeader backTo="/voice" backLabel="Sprechen" title="Takrar" subtitle={subtitle} />
+        <Card className="text-sm text-ink-secondary">
+          No sentences yet. Complete today’s Sabaq first so its sentences appear here.
+        </Card>
+      </Column>
+    )
+  }
 
   const n = data.sentences.length
-  if (i >= n)
+  if (i >= n) {
     return (
-      <Page>
-        <div className="flex flex-col gap-4">
-          <PageHeader title="Takrar" subtitle={subtitle} back={back} />
-          <NextStep message={<p className="font-semibold">All {n} {n === 1 ? 'sentence' : 'sentences'} done.</p>} />
-          <div>
-            <Button kind="quiet" onClick={() => setI(0)}>
+      <Column>
+        <PageHeader backTo="/voice" backLabel="Sprechen" title="Takrar" subtitle={subtitle} />
+        <NextStep
+          primaryTo="/voice"
+          primaryLabel="Back to Sprechen"
+          message={
+            <p className="num font-semibold text-ink">
+              All {n} {n === 1 ? 'sentence' : 'sentences'} practised.
+            </p>
+          }
+          secondary={
+            <Button kind="secondary" onClick={() => setI(0)}>
               Go through them again
             </Button>
-          </div>
-        </div>
-      </Page>
+          }
+        />
+      </Column>
     )
+  }
+
   const s = data.sentences[i]
   const last = i === n - 1
 
@@ -75,30 +94,41 @@ export function Shadowing() {
   }
 
   return (
-    <Page>
-      <div className="flex flex-col gap-4">
-        <PageHeader
-          title="Takrar"
-          subtitle={`${subtitle} ${data.source === 'sabaq' ? "Today's lesson" : 'Recent sentences'}, ${i + 1} of ${n}.`}
-          back={back}
-        />
+    <Column>
+      <PageHeader
+        backTo="/voice"
+        backLabel="Sprechen"
+        title="Takrar"
+        subtitle={`${subtitle} ${data.source === 'sabaq' ? 'Today’s lesson' : 'Recent sentences'} · ${i + 1} of ${n}.`}
+      />
 
-        <section className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-white p-5">
-          <p className="text-2xl leading-snug font-semibold" lang="de">
+      <div className="flex flex-col gap-5">
+        <SessionProgress done={i + (result ? 1 : 0)} total={n} label="Shadowing progress" />
+
+        <Card className="flex flex-col gap-3">
+          <p className="text-xs font-semibold" style={{ color: SKILL_COLOR.speak }}>
+            Listen and repeat
+          </p>
+          <p className="font-german text-[1.45rem] font-semibold leading-snug text-ink" lang="de">
             {s.de}
           </p>
-          <p className="text-neutral-600">{s.en}</p>
-          <div className="mt-2">
-            <Button onClick={play}>Play</Button>
+          <p className="text-sm text-ink-secondary">{s.en}</p>
+          <div className="pt-1">
+            <Button onClick={play}>
+              <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden="true">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <span>Play sentence</span>
+            </Button>
           </div>
-          {noAudio && <p className="text-sm">No German voice on this device. Read it from the card.</p>}
-        </section>
+          {noAudio && <p className="text-xs text-ink-muted">No German voice on this device. Read it directly from the card.</p>}
+        </Card>
 
         {result ? (
-          <>
+          <div className="flex flex-col gap-4">
             <ShadowScore r={result} showFluency={settings.show_fluency} />
-            <div className="flex gap-2">
-              <Button onClick={() => setResult(null)}>Again</Button>
+            <div className="flex gap-3">
+              <Button onClick={() => setResult(null)}>Try again</Button>
               <Button
                 kind="primary"
                 onClick={() => {
@@ -106,15 +136,17 @@ export function Shadowing() {
                   setI((k) => k + 1)
                 }}
               >
-                {last ? 'Finish' : 'Next'}
+                {last ? 'Finish' : 'Next sentence'}
               </Button>
             </div>
-          </>
+          </div>
         ) : (
-          <TalkInput key={s.item_id} busy={busy} sendLabel="Check" onSend={check} />
+          <Card className="p-5">
+            <TalkInput key={s.item_id} busy={busy} sendLabel="Check" onSend={check} />
+          </Card>
         )}
-        {err && <p className="text-sm font-semibold underline">Error: {err}</p>}
+        {err && <p className="text-sm font-semibold text-fix">Error: {err}</p>}
       </div>
-    </Page>
+    </Column>
   )
 }

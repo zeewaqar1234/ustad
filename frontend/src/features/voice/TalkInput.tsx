@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { buttonClass } from '../../lib/ui'
+import { Kbd } from '../../components/ui'
 import { FATAL_MESSAGE, Recognizer, recognitionCtor } from '../../lib/speech'
 import { stopSpeaking } from '../../lib/tts'
+import { buttonClass } from '../../lib/ui'
 
 export interface SendMeta {
   input_mode: 'voice' | 'text'
@@ -18,7 +19,6 @@ export function TalkInput(props: {
   busy?: boolean
   sendLabel?: string
   placeholder?: string
-  // Return false (or reject) when sending failed: the text stays so Zee does not have to say it again.
   onSend: (text: string, meta: SendMeta) => void | boolean | Promise<void | boolean>
 }) {
   const ctor = recognitionCtor()
@@ -34,7 +34,6 @@ export function TalkInput(props: {
 
   useEffect(() => () => rec.current?.stop(), [])
 
-  // Space toggles listening, but never while typing or on a button (Space already clicks a button).
   const toggle = useRef<() => void>(() => {})
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -72,7 +71,7 @@ export function TalkInput(props: {
   function start(keep = '') {
     const r = recognizer()
     if (!r || r.active) return
-    stopSpeaking() // do not record the tutor's voice
+    stopSpeaking()
     spoke.current = true
     startedAt.current ??= Date.now()
     setFatal(null)
@@ -118,28 +117,28 @@ export function TalkInput(props: {
       else start()
     }
   })
-  const sendBtn = (disabled: boolean) => (
-    <button
-      onClick={send}
-      disabled={disabled}
-      className={`h-11 shrink-0 ${buttonClass('primary')}`}
-    >
-      {sendLabel}
-    </button>
-  )
-  const secondary = `h-11 ${buttonClass('secondary')}`
 
   if (typing) {
     return (
-      <div className="flex flex-col gap-2">
-        {fatal && <p className="rounded-lg border border-neutral-400 p-2 text-sm">{FATAL_MESSAGE[fatal] ?? fatal}</p>}
-        {!ctor && <p className="text-sm text-neutral-600">Speech recognition is not available in this browser. Type your answer.</p>}
-        <div className="flex items-end gap-2">
+      <div className="flex flex-col gap-2.5">
+        {fatal && (
+          <p className="rounded-md border border-warn-line bg-warn-soft px-3.5 py-2 text-xs text-warn">
+            {FATAL_MESSAGE[fatal] ?? fatal}
+          </p>
+        )}
+        {!ctor && <p className="text-xs text-ink-muted">Speech recognition is unavailable in this browser. Type your turn below.</p>}
+        <div className="flex items-end gap-2.5">
           <textarea
             value={text}
             onChange={(e) => {
               startedAt.current ??= Date.now()
               setText(e.target.value)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim() && !props.busy) {
+                e.preventDefault()
+                void send()
+              }
             }}
             lang="de"
             rows={2}
@@ -148,41 +147,50 @@ export function TalkInput(props: {
             autoCorrect="off"
             autoCapitalize="sentences"
             spellCheck={false}
-            className="min-h-12 flex-1 resize-none rounded-lg border border-neutral-400 bg-white px-3 py-2 text-lg outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+            className="font-german min-h-[52px] flex-1 resize-none rounded-md border border-line-strong bg-surface px-3.5 py-2.5 text-[1.12rem] text-ink placeholder:font-sans placeholder:text-base placeholder:text-ink-muted focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
           />
-          {sendBtn(!!props.busy || !text.trim())}
-        </div>
-        {ctor && (
-          <button onClick={() => setTyping(false)} className="self-start text-sm underline">
-            Speak instead
+          <button
+            type="button"
+            onClick={send}
+            disabled={!!props.busy || !text.trim()}
+            className={`h-[52px] ${buttonClass('primary')}`}
+          >
+            {sendLabel}
           </button>
-        )}
+        </div>
+        <div className="flex items-center justify-between text-xs text-ink-muted">
+          {ctor ? (
+            <button type="button" onClick={() => setTyping(false)} className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+              Speak instead
+            </button>
+          ) : (
+            <span />
+          )}
+          <span className="flex items-center gap-1.5">
+            <Kbd>⌘ Enter</Kbd>
+            <span>sends</span>
+          </span>
+        </div>
       </div>
     )
   }
 
-  const caption = finishing
-    ? 'One moment…'
-    : listening
-      ? 'Listening. Click Stop when you are done.'
-      : 'Click Start, then speak. Space also starts and stops.'
-
   return (
     <div className="flex flex-col gap-3">
       {(listening || finishing) && (
-        <p className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-lg" lang="de" aria-live="polite">
+        <p className="font-german rounded-md border border-line-strong bg-surface px-4 py-3 text-lg text-ink" lang="de" aria-live="polite">
           {text || interim ? (
             <>
-              {text} <span className="text-neutral-500 italic">{interim}</span>
+              {text} <span className="italic text-ink-muted">{interim}</span>
             </>
           ) : (
-            <span className="text-neutral-500">Speak when you are ready.</span>
+            <span className="font-sans text-sm text-ink-muted">Speak when you are ready. Take all the time you need.</span>
           )}
         </p>
       )}
 
       {phase === 'ready' && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -190,45 +198,65 @@ export function TalkInput(props: {
             rows={3}
             aria-label="What was heard (you can fix it)"
             spellCheck={false}
-            className="resize-none rounded-lg border border-neutral-400 bg-white px-3 py-2 text-lg outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+            className="font-german resize-none rounded-md border border-line-strong bg-surface px-3.5 py-2.5 text-[1.12rem] text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
           />
-          <p className="text-sm text-neutral-600">Check the text. Fix a word if the mic misheard.</p>
-          <div className="flex items-center gap-2">
+          <p className="text-xs text-ink-muted">Review what was heard. Fix any misheard word before sending.</p>
+          <div className="flex items-center gap-2.5">
             <button
+              type="button"
               onClick={() => {
                 setText('')
                 setPhase('idle')
               }}
-              className={secondary}
+              className={buttonClass('secondary')}
             >
               Clear
             </button>
-            <button onClick={() => start(text)} className={secondary}>
+            <button type="button" onClick={() => start(text)} className={buttonClass('secondary')}>
               Add more
             </button>
             <div className="flex-1" />
-            {sendBtn(!!props.busy || !text.trim())}
+            <button type="button" onClick={send} disabled={!!props.busy || !text.trim()} className={buttonClass('primary')}>
+              {sendLabel}
+            </button>
           </div>
         </div>
       )}
 
       {phase !== 'ready' && (
         <div className="flex flex-col items-start gap-2">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3.5">
             <button
+              type="button"
               onClick={() => (listening ? stop() : start())}
               disabled={finishing || props.busy}
-              className={`h-11 min-w-28 ${buttonClass(listening ? 'secondary' : 'primary')}`}
+              className={`min-w-28 ${buttonClass(listening ? 'secondary' : 'primary')}`}
             >
-              {finishing ? 'One moment…' : listening ? 'Stop' : 'Start'}
+              {finishing ? 'One moment…' : listening ? 'Stop' : 'Start speaking'}
             </button>
             {phase === 'idle' && (
-              <button onClick={() => setTyping(true)} className="text-sm underline">
+              <button
+                type="button"
+                onClick={() => setTyping(true)}
+                className="text-xs font-medium text-ink-secondary underline decoration-line-strong underline-offset-4 hover:text-ink hover:decoration-ink"
+              >
                 Type instead
               </button>
             )}
           </div>
-          <p className="text-sm text-neutral-600">{caption}</p>
+          <p className="flex items-center gap-1.5 text-xs text-ink-muted">
+            {finishing ? (
+              <span>Finishing capture…</span>
+            ) : listening ? (
+              <span>Listening without a timer. Click Stop when you are done.</span>
+            ) : (
+              <>
+                <span>Click Start, or press</span>
+                <Kbd>Space</Kbd>
+                <span>to start and stop.</span>
+              </>
+            )}
+          </p>
         </div>
       )}
     </div>

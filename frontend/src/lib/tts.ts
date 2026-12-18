@@ -24,7 +24,9 @@ async function clip(text: string): Promise<HTMLAudioElement | null> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text }),
   })
-  return res.ok ? new Audio(URL.createObjectURL(await res.blob())) : null
+  if (!res.ok || res.status === 204) return null
+  const blob = await res.blob()
+  return blob.size > 0 ? new Audio(URL.createObjectURL(blob)) : null
 }
 
 function germanVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {

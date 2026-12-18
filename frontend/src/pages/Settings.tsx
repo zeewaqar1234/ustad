@@ -1,230 +1,164 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
-import { Button, Card, ListRow, Page, PageHeader, SectionTitle } from '../components/ui'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { Button, Card, Page, PageHeader, SectionTitle, StatusChip } from '../components/ui'
 import { api } from '../lib/api'
-import { formatDate, KIND_LABEL, type ModuleKey, type Standing } from '../lib/standing'
+import { INPUT_CLASS } from '../lib/ui'
+import type { VoiceSettings } from '../lib/voice'
 
-interface Teil { n: number; label?: string; items?: number; max: number }
-type Format = Record<'B1' | 'B2', { exam: string; pass_points: number; modules: Record<ModuleKey, { label: string; teile: Teil[]; scoring: string; verified: boolean; verify_note?: string }> }>
-interface ResultRow { id: number; taken: string; level: string; module: string; kind: string; teil: number | null; raw: number | null; raw_max: number | null; points: number; points_max: number; voided: boolean }
-
-const field = 'rounded-lg border border-neutral-400 bg-white px-3 py-1.5'
-const label = 'flex flex-col gap-1 text-sm font-semibold'
-
-function Goals() {
-  const goals = useQuery({ queryKey: ['goals'], queryFn: () => api<Standing['goals']>('/api/goals') })
-  return goals.data ? <GoalsForm initial={goals.data} /> : <p>Loading…</p>
-}
-
-function GoalsForm({ initial }: { initial: Standing['goals'] }) {
-  const qc = useQueryClient()
-  const [exam, setExam] = useState<'B1' | 'B2'>(initial.target_exam)
-  const [date, setDate] = useState(initial.target_date ?? '')
-  const [hours, setHours] = useState(initial.weekly_hours ? String(initial.weekly_hours) : '')
-  const [msg, setMsg] = useState('')
-  const save = useMutation({
-    mutationFn: () => api('/api/goals', { target_exam: exam, target_date: date || null, weekly_hours: hours ? Number(hours) : null }),
-    onSuccess: () => { setMsg('Saved.'); qc.invalidateQueries() },
-    onError: (e: Error) => setMsg(e.message),
-  })
-  return (
-    <form
-      id="goal"
-      onSubmit={(e: FormEvent) => { e.preventDefault(); setMsg(''); save.mutate() }}
-    >
-      <Card className="flex flex-col gap-3">
-      <SectionTitle>Your goal</SectionTitle>
-      <div className="grid grid-cols-3 gap-4">
-        <label className={label}>Target exam
-          <select className={field} value={exam} onChange={(e) => setExam(e.target.value as 'B1' | 'B2')}>
-            <option value="B1">Goethe-Zertifikat B1</option>
-            <option value="B2">Goethe-Zertifikat B2</option>
-          </select>
-        </label>
-        <label className={label}>Target date (optional)
-          <input type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-        <label className={label}>Weekly hours (your own target)
-          <input type="number" min="0.5" max="100" step="0.5" className={field} value={hours} onChange={(e) => setHours(e.target.value)} />
-        </label>
-      </div>
-      <div className="flex items-center gap-4">
-        <Button type="submit">Save goal</Button>
-        <span role="status" className="text-sm">{msg}</span>
-      </div>
-      </Card>
-    </form>
-  )
-}
-
-function AddResult({ preset }: { preset: ModuleKey | null }) {
-  const qc = useQueryClient()
-  const ref = useRef<HTMLFormElement>(null)
-  const fmt = useQuery({ queryKey: ['exam-format'], queryFn: () => api<Format>('/api/exam-format'), staleTime: Infinity })
-  const goals = useQuery({ queryKey: ['goals'], queryFn: () => api<Standing['goals']>('/api/goals') })
-  const list = useQuery({ queryKey: ['exam-results'], queryFn: () => api<{ results: ResultRow[] }>('/api/exam-results') })
-  const [level, setLevel] = useState<'B1' | 'B2' | null>(null)
-  const [module, setModule] = useState<ModuleKey>(preset ?? 'lesen')
-  const [kind, setKind] = useState<'practice_full' | 'practice_teil' | 'real_exam'>('practice_full')
-  const [taken, setTaken] = useState(() => new Date().toLocaleDateString('sv-SE'))
-  const [teil, setTeil] = useState(1)
-  const [raw, setRaw] = useState('')
-  const [points, setPoints] = useState('')
-  const [teile, setTeile] = useState<Record<number, string>>({})
-  const [note, setNote] = useState('')
-  const [msg, setMsg] = useState('')
-  useEffect(() => { if (preset) ref.current?.scrollIntoView?.() }, [preset])
-  const resetEntry = () => { setTeil(1); setRaw(''); setPoints(''); setTeile({}) }
-  const lv = level ?? goals.data?.target_exam ?? 'B1'
-  const mod = fmt.data?.[lv].modules[module]
-  const counts = module === 'lesen' || module === 'hoeren'
-  const unit = (t: Teil) => (counts ? t.items! : t.max)
-  const add = useMutation({
-    mutationFn: () => {
-      const body: Record<string, unknown> = { level: lv, module, kind, taken, note }
-      if (kind === 'real_exam') body.points = Number(points)
-      else if (kind === 'practice_teil') { body.teil = teil; body.raw = Number(raw) }
-      else body.teile = Object.fromEntries(mod!.teile.map((t) => [t.n, Number(teile[t.n] ?? '')]))
-      return api('/api/exam-results', body)
-    },
-    onSuccess: () => {
-      setMsg('Saved. Progress shows it under practice tests.')
-      setRaw(''); setPoints(''); setTeile({}); setNote('')
-      qc.invalidateQueries()
-    },
-    onError: (e: Error) => setMsg(e.message),
-  })
-  const toggle = useMutation({
-    mutationFn: (r: ResultRow) => api(`/api/exam-results/${r.id}/void`, { voided: !r.voided }),
-    onSuccess: () => qc.invalidateQueries(),
-  })
-  const complete = kind === 'real_exam' ? points !== '' : kind === 'practice_teil' ? raw !== '' : !!mod && mod.teile.every((t) => teile[t.n] !== undefined && teile[t.n] !== '')
-  return (
-    <form
-      id="result"
-      ref={ref}
-      onSubmit={(e: FormEvent) => { e.preventDefault(); setMsg(''); add.mutate() }}
-    >
-      <Card className="flex flex-col gap-3">
-      <SectionTitle>Add a test result</SectionTitle>
-      <p className="text-sm text-neutral-700">
-        Only official material counts: a real certificate, or an official Goethe practice test (Übungssatz or Modellsatz) scored
-        by the answer key. Practice results are estimates and can be wrong; a real result replaces them.
-      </p>
-      <div className="grid grid-cols-4 gap-4">
-        <label className={label}>Exam
-          <select className={field} value={lv} onChange={(e) => { setLevel(e.target.value as 'B1' | 'B2'); resetEntry() }}>
-            <option>B1</option><option>B2</option>
-          </select>
-        </label>
-        <label className={label}>Module
-          <select className={field} value={module} onChange={(e) => { setModule(e.target.value as ModuleKey); resetEntry() }}>
-            <option value="lesen">Lesen</option><option value="hoeren">Hören</option>
-            <option value="schreiben">Schreiben</option><option value="sprechen">Sprechen</option>
-          </select>
-        </label>
-        <label className={label}>What you did
-          <select className={field} value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); resetEntry() }}>
-            <option value="practice_full">{KIND_LABEL.practice_full}</option>
-            <option value="practice_teil">{KIND_LABEL.practice_teil}</option>
-            <option value="real_exam">{KIND_LABEL.real_exam}</option>
-          </select>
-        </label>
-        <label className={label}>Date taken
-          <input type="date" className={field} value={taken} onChange={(e) => setTaken(e.target.value)} required />
-        </label>
-      </div>
-      {mod && <p className="text-sm text-neutral-700">{mod.scoring}{!mod.verified && ' Provisional: not fully checked against the examiner sheets.'}</p>}
-      {kind === 'real_exam' && (
-        <label className={`${label} max-w-xs`}>Module points on the certificate (0 to 100)
-          <input type="number" min="0" max="100" step="1" className={field} value={points} onChange={(e) => setPoints(e.target.value)} required />
-        </label>
-      )}
-      {kind === 'practice_teil' && mod && (
-        <div className="grid grid-cols-2 gap-4">
-          <label className={label}>Teil
-            <select className={field} value={teil} onChange={(e) => setTeil(Number(e.target.value))}>
-              {mod.teile.map((t) => <option key={t.n} value={t.n}>Teil {t.n}</option>)}
-            </select>
-          </label>
-          <label className={label}>{counts ? 'Correct items' : 'Points'} (0 to {unit(mod.teile.find((t) => t.n === teil) ?? mod.teile[0])})
-            <input type="number" min="0" step={counts ? 1 : 0.5} className={field} value={raw} onChange={(e) => setRaw(e.target.value)} required />
-          </label>
-        </div>
-      )}
-      {kind === 'practice_full' && mod && (
-        <div className="flex flex-wrap gap-4">
-          {mod.teile.map((t) => (
-            <label key={t.n} className={`${label} w-36`}>Teil {t.n}: {counts ? 'correct' : 'points'} (0 to {unit(t)})
-              <input type="number" min="0" max={unit(t)} step={counts ? 1 : 0.5} className={field} value={teile[t.n] ?? ''} onChange={(e) => setTeile({ ...teile, [t.n]: e.target.value })} required />
-            </label>
-          ))}
-        </div>
-      )}
-      <label className={label}>Note (optional)
-        <input className={field} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Which test, for example Übungssatz Erwachsene" />
-      </label>
-      <div className="flex items-center gap-4">
-        <Button type="submit" disabled={!complete || add.isPending}>Save result</Button>
-        <span role="status" className="text-sm">{msg}</span>
-      </div>
-      {list.data && list.data.results.length > 0 && (
-        <div>
-          <h3 className="mb-1 font-bold">Your results</h3>
-          <p className="mb-1 text-sm text-neutral-600">Void a typo or a duplicate: it stays here but counts for nothing. Restore undoes it.</p>
-          <table className="w-full text-left text-sm">
-            <tbody>
-              {list.data.results.map((r) => (
-                <tr key={r.id} className={`border-b border-neutral-200 ${r.voided ? 'text-neutral-500 line-through' : ''}`}>
-                  <td className="py-1 pr-3">{formatDate(r.taken)}</td>
-                  <td className="pr-3">{r.level} {r.module}</td>
-                  <td className="pr-3">{KIND_LABEL[r.kind]}{r.teil ? `, Teil ${r.teil}` : ''}</td>
-                  <td>{Math.round(r.points)} of {r.points_max} points</td>
-                  <td className="pl-3 text-right no-underline">
-                    {r.voided && <span className="mr-2 font-semibold no-underline">Voided</span>}
-                    <button type="button" className="underline" onClick={() => toggle.mutate(r)}>
-                      {r.voided ? 'Restore' : 'Void'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      </Card>
-    </form>
-  )
+interface Goals {
+  target_exam: 'B1' | 'B2'
+  target_date: string | null
+  weekly_hours: number | null
 }
 
 export function Settings() {
   const qc = useQueryClient()
-  const [sp] = useSearchParams()
-  const preset = sp.get('result') as ModuleKey | null
+  const goals = useQuery({ queryKey: ['goals'], queryFn: () => api<Goals>('/api/goals') })
+  const voice = useQuery({ queryKey: ['voice', 'settings'], queryFn: () => api<VoiceSettings>('/api/voice/settings') })
+
+  const [exam, setExam] = useState<'B1' | 'B2'>('B1')
+  const [date, setDate] = useState('')
+  const [weeklyHours, setWeeklyHours] = useState('')
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    if (!goals.data) return
+    setExam(goals.data.target_exam)
+    setDate(goals.data.target_date ?? '')
+    setWeeklyHours(goals.data.weekly_hours != null ? String(goals.data.weekly_hours) : '')
+  }, [goals.data])
+
+  const saveGoals = useMutation({
+    mutationFn: () =>
+      api<Goals>('/api/goals', {
+        target_exam: exam,
+        target_date: date || null,
+        weekly_hours: weeklyHours.trim() ? Number(weeklyHours) : null,
+      }),
+    onSuccess: () => {
+      setSaved(true)
+      qc.invalidateQueries({ queryKey: ['goals'] })
+      qc.invalidateQueries({ queryKey: ['readiness'] })
+      qc.invalidateQueries({ queryKey: ['progress'] })
+    },
+  })
+
+  const saveVoice = useMutation({
+    mutationFn: (show_fluency: boolean) => api('/api/voice/settings', { show_fluency }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['voice', 'settings'] }),
+  })
+
   return (
-    <Page wide>
-      <PageHeader title="Settings" subtitle="Your goal, your test results, and tools you use now and then." />
-      <div className="flex flex-col gap-4">
-        <Goals />
-        <AddResult preset={preset} />
-        <div className="mt-4">
-          <SectionTitle>Tools</SectionTitle>
-        </div>
-        <ListRow title="Placement test" sub="your starting stage" status="The app's own test. Not an official CEFR result." to="/placement" />
-        <ListRow title="Check queue" sub="German waiting for your approval" to="/check" />
-        <ListRow title="Sources" sub="free listening and reading material" to="/listen/sources" />
-        <div className="mt-4">
-          <Button
-            onClick={async () => {
-              await api('/auth/logout', {})
-              qc.clear()
-              location.assign('/login')
+    <Page>
+      <PageHeader title="Settings" subtitle="Exam target, weekly study goal, and speaking preferences." />
+
+      <div className="flex max-w-[680px] flex-col gap-6">
+        <Card className="flex flex-col gap-5">
+          <div id="goal">
+            <SectionTitle>Exam goal</SectionTitle>
+            <p className="mt-1 text-sm text-ink-secondary">
+              Used by the planner and the Time to goal ledger. Changing this never deletes practice history.
+            </p>
+          </div>
+
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setSaved(false)
+              saveGoals.mutate()
             }}
           >
-            Log out
-          </Button>
-        </div>
+            <div className="grid grid-cols-2 gap-4">
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-ink-secondary">
+                Target exam
+                <select
+                  value={exam}
+                  onChange={(e) => {
+                    setExam(e.target.value as 'B1' | 'B2')
+                    setSaved(false)
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  <option value="B1">Goethe-Zertifikat B1</option>
+                  <option value="B2">Goethe-Zertifikat B2</option>
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-ink-secondary">
+                Target date
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => {
+                    setDate(e.target.value)
+                    setSaved(false)
+                  }}
+                  className={INPUT_CLASS}
+                />
+              </label>
+            </div>
+
+            <label className="flex max-w-[240px] flex-col gap-1.5 text-xs font-semibold text-ink-secondary">
+              Weekly target (hours)
+              <input
+                type="number"
+                min={1}
+                max={40}
+                step={0.5}
+                value={weeklyHours}
+                onChange={(e) => {
+                  setWeeklyHours(e.target.value)
+                  setSaved(false)
+                }}
+                placeholder="Optional, e.g. 6"
+                className={`${INPUT_CLASS} num`}
+              />
+            </label>
+
+            <div className="flex items-center gap-3 pt-1">
+              <Button type="submit" kind="primary" disabled={saveGoals.isPending}>
+                {saveGoals.isPending ? 'Saving…' : 'Save goal'}
+              </Button>
+              {saved && <StatusChip tone="ok">Saved</StatusChip>}
+              {saveGoals.isError && <span className="text-xs font-medium text-fix">{(saveGoals.error as Error).message}</span>}
+            </div>
+          </form>
+        </Card>
+
+        <Card className="flex flex-col gap-3">
+          <SectionTitle>Speaking</SectionTitle>
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              checked={voice.data?.show_fluency ?? false}
+              onChange={(e) => saveVoice.mutate(e.target.checked)}
+              className="mt-1 size-4 accent-ink"
+            />
+            <span className="text-sm text-ink">
+              <span className="block font-medium">Show fluency score</span>
+              <span className="block text-xs text-ink-muted">
+                Off by default. Speaking sessions never run a clock, never auto-end your turn, and strip disfluencies before grading.
+              </span>
+            </span>
+          </label>
+        </Card>
+
+        <Card className="flex flex-col gap-3">
+          <SectionTitle>Placement & check queue</SectionTitle>
+          <p className="text-sm text-ink-secondary">
+            Only a placement test sets or updates your band on the level ladder.
+          </p>
+          <div className="flex flex-wrap gap-5">
+            <Link to="/placement" className="text-sm font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+              Open placement test →
+            </Link>
+            <Link to="/check" className="text-sm font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+              Generated item check queue →
+            </Link>
+          </div>
+        </Card>
       </div>
     </Page>
   )

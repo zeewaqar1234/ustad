@@ -1,57 +1,125 @@
 @import "tailwindcss";
 
-/* Design tokens. Neutral base, one accent for the next action and the pass line, a few calm colours for
-   meaning (right, fix, attention) and for the four skills. Every colour is a dark 700-800 shade on text or a
-   pale tint behind it, so pages still read printed in black and white. Meaning never rests on colour alone:
-   each colour comes with a word, weight or underline. */
+/*
+ * Ustad design tokens.
+ * Warm archival paper base; accent blue strictly for the next action and the pass line;
+ * calm semantic and skill inks always paired with words, weight, or underline so every view
+ * remains clear when printed in black and white.
+ */
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --color-accent: #1d4ed8;
-  --color-accent-soft: #eef3fe;
-  --color-ok: #166534;
-  --color-ok-soft: #effaf2;
-  --color-fix: #991b1b;
-  --color-fix-soft: #fdf1f1;
-  --color-warn: #92400e;
-  --color-warn-soft: #fdf7ea;
-  --color-note: #faf6ee;
-  --color-page: #f6f6f4;
-  --color-skill-read: #0f766e;
-  --color-skill-listen: #6d28d9;
-  --color-skill-write: #c2410c;
-  --color-skill-speak: #be185d;
-  --color-skill-grammar: #475569;
-  --color-skill-vocab: #4d7c0f;
-  --radius-lg: 8px;
-  --radius-md: 6px;
-  --radius-xl: 10px;
-  --radius-2xl: 12px;
-  --animate-fade: fade 0.2s ease-out both;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  @keyframes fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
+  --color-canvas: #F7F6F1;
+  --color-surface: #FFFFFF;
+  --color-rail: #F1EFE8;
+  --color-subtle: #EAE6DC;
+
+  --color-ink: #1A1917;
+  --color-ink-secondary: #4D4943;
+  --color-ink-muted: #726D65;
+
+  --color-line: #E3DFD5;
+  --color-line-strong: #C9C3B6;
+
+  --color-accent: #1D4ED8;
+  --color-accent-hover: #1E40AF;
+  --color-accent-soft: #EEF3FE;
+
+  --color-ok: #166534;
+  --color-ok-soft: #EFF8F1;
+  --color-ok-line: #B8DEC2;
+
+  --color-fix: #991B1B;
+  --color-fix-soft: #FDF2F2;
+  --color-fix-line: #EFC2C2;
+
+  --color-warn: #92400E;
+  --color-warn-soft: #FDF7EA;
+  --color-warn-line: #ECD2A0;
+
+  --color-note: #F4F0E5;
+
+  --color-skill-read: #1E5A8A;
+  --color-skill-listen: #5B3E8C;
+  --color-skill-write: #9A4D18;
+  --color-skill-speak: #156B5E;
+  --color-skill-grammar: #3B5470;
+  --color-skill-vocab: #6B5B2E;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-width: 1024px;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  a,
+  summary,
+  input[type="checkbox"],
+  input[type="radio"] {
+    cursor: pointer;
   }
 }
 
-html {
-  font-size: 16px;
+/* Smooth, short compositor-only reveal for newly appearing feedback or study sections. */
+@keyframes fade {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-body {
-  font-family: var(--font-sans);
-  line-height: 1.55;
-  color: #171717;
+.animate-fade {
+  animation: fade 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@media print {
-  aside { display: none; }
-  main { margin-left: 0 !important; }
+.font-german {
+  font-family: var(--font-serif);
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation: none !important;
-    transition: none !important;
+  .animate-fade {
+    animation: none;
+  }
+}
+
+@media print {
+  body {
+    background: #FFFFFF;
+    color: #000000;
   }
 }

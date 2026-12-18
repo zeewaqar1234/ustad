@@ -1,26 +1,28 @@
 import type { ItemReveal } from '../lib/api'
+import { StatusChip } from './ui'
 
+/** Shown only after Zee has attempted the prompt, never before. */
 export function ItemCard({ item }: { item: ItemReveal }) {
   return (
-    <div className="rounded-xl border border-neutral-200 bg-white p-4">
-      <p className="text-xl font-semibold" lang="de">
-        {item.symbol && <span className="mr-1.5" aria-hidden>{item.symbol}</span>}
-        {item.de}
-      </p>
-      {item.plural && item.plural !== '-' && (
-        <p className="text-sm text-neutral-600" lang="de">
-          Plural: die {item.plural}
+    <div className="animate-fade flex flex-col gap-3 rounded-lg border border-line bg-note/70 p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-2.5">
+        <p className="font-german text-[1.35rem] font-semibold text-ink" lang="de">
+          {item.symbol && <span className="mr-1.5 font-sans text-sm text-ink-muted">{item.symbol}</span>}
+          {item.de}
+          {item.plural && <span className="ml-2 font-sans text-sm font-normal text-ink-secondary">pl. {item.plural}</span>}
         </p>
-      )}
-      <p className="mt-1 text-neutral-700">{item.en}</p>
-      {item.example_de && (
-        <div className="mt-3 border-t border-neutral-200 pt-3 text-sm">
-          <p lang="de">{item.example_de}</p>
-          <p className="text-neutral-600">{item.example_en}</p>
+        <div className="flex items-center gap-2.5">
+          <span className="text-sm text-ink-secondary">{item.en}</span>
+          {item.status === 'needs_review' && <StatusChip tone="warn">Unchecked</StatusChip>}
         </div>
-      )}
-      {item.status === 'needs_review' && (
-        <p className="mt-2 text-xs text-neutral-500">Flagged by LanguageTool. Not checked yet.</p>
+      </div>
+      {item.example_de && (
+        <div className="flex flex-col gap-0.5">
+          <p className="font-german text-[1.05rem] leading-relaxed text-ink" lang="de">
+            {item.example_de}
+          </p>
+          {item.example_en && <p className="text-sm text-ink-muted">{item.example_en}</p>}
+        </div>
       )}
     </div>
   )

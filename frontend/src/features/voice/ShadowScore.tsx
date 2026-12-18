@@ -1,19 +1,20 @@
 import { shadowLine } from '../../lib/shadow'
 import type { ShadowResult } from '../../lib/voice'
 
-// Word-match result. A checked word was heard; a struck-through word was not. This is recognition, not
-// a pronunciation score (Web Speech has none). No time, pace or fluency unless Zee turned the fluency
-// setting on (and an engine gives one; Web Speech does not).
+// Word-match result. Checked = heard; struck-through = not heard.
+// No time, pace or fluency shown unless Zee turned fluency on and an engine provides it.
 export function ShadowScore({ r, showFluency }: { r: ShadowResult; showFluency: boolean }) {
   return (
-    <div className="animate-fade flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-4" role="status">
-      <p className="font-semibold">{shadowLine(r.matched, r.total)}</p>
-      <p className="flex flex-wrap gap-2 text-lg" lang="de">
+    <div className="animate-fade flex flex-col gap-3 rounded-lg border border-line bg-surface p-5" role="status">
+      <p className="text-sm font-semibold text-ink">{shadowLine(r.matched, r.total)}</p>
+      <p className="flex flex-wrap gap-2" lang="de">
         {r.words.map((w, i) => (
           <span
             key={i}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 ${
-              w.ok ? 'border-neutral-900 font-semibold' : 'border-neutral-400 text-neutral-600 line-through decoration-2'
+            className={`font-german inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 text-base ${
+              w.ok
+                ? 'border-ok-line bg-ok-soft font-semibold text-ok'
+                : 'border-line-strong bg-canvas text-ink-muted line-through decoration-2'
             }`}
             aria-label={w.ok ? `${w.word} (heard)` : `${w.word} (not heard)`}
           >
@@ -22,10 +23,10 @@ export function ShadowScore({ r, showFluency }: { r: ShadowResult; showFluency: 
           </span>
         ))}
       </p>
-      <p className="text-sm text-neutral-600" lang="de">
-        Heard: {r.heard || '(nothing)'}
+      <p className="text-xs text-ink-muted" lang="de">
+        Heard: <span className="font-german text-sm text-ink-secondary">{r.heard || '(nothing)'}</span>
       </p>
-      {showFluency && typeof r.fluency === 'number' && <p className="text-sm">Fluency: {r.fluency}</p>}
+      {showFluency && typeof r.fluency === 'number' && <p className="num text-xs text-ink-secondary">Fluency: {r.fluency}</p>}
     </div>
   )
 }

@@ -1,0 +1,5 @@
+{
+  "name": "Ustad",
+  "description": "Personal German coach for Goethe B1/B2 preparation with spaced repetition, grammar drills, reading, dictation, writing, and speaking practice.",
+  "requestFramePermissions": ["microphone"]
+}

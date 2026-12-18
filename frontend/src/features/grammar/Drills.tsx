@@ -2,13 +2,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { Diff } from '../../components/Diff'
-import { Button, Column, NextStep, PageHeader, Verdict } from '../../components/ui'
-import { buttonClass } from '../../lib/ui'
 import { GermanField } from '../../components/GermanField'
 import { RedPen } from '../../components/RedPen'
+import { Button, Card, Column, Kbd, NextStep, PageHeader, SessionProgress, Verdict } from '../../components/ui'
 import { UmlautKeys } from '../../components/UmlautKeys'
 import { api } from '../../lib/api'
-import { insertAt } from '../../lib/insertAt'
 import {
   tokenAnswer,
   type Drill,
@@ -16,6 +14,8 @@ import {
   type DrillRound,
   type RoundResult,
 } from '../../lib/grammar'
+import { insertAt } from '../../lib/insertAt'
+import { buttonClass, SKILL_COLOR } from '../../lib/ui'
 import { TokenBuilder } from './TokenBuilder'
 
 const TYPE_LABEL: Record<string, string> = {
@@ -27,7 +27,7 @@ const TYPE_LABEL: Record<string, string> = {
   free: 'Your own sentence',
 }
 
-/** Fill drill: prompt split on ___ with one small input per gap. Umlaut keys go to the last gap used. */
+/** Fill drill: prompt split on ___ with one compact inline input per gap. */
 function Blanks(props: { prompt: string; values: string[]; onChange: (v: string[]) => void }) {
   const parts = props.prompt.split('___')
   const refs = useRef<(HTMLInputElement | null)[]>([])
@@ -39,7 +39,7 @@ function Blanks(props: { prompt: string; values: string[]; onChange: (v: string[
   }
   return (
     <div className="flex flex-col gap-3">
-      <p className="rounded-xl border border-neutral-200 bg-white p-4 text-xl leading-loose" lang="de">
+      <p className="font-german rounded-lg border border-line bg-surface px-5 py-4 text-[1.25rem] leading-[2.2] text-ink" lang="de">
         {parts.map((p, i) => (
           <span key={i}>
             {p}
@@ -57,7 +57,7 @@ function Blanks(props: { prompt: string; values: string[]; onChange: (v: string[
                 autoCapitalize="off"
                 spellCheck={false}
                 aria-label={`Gap ${i + 1}`}
-                className="mx-1 w-16 rounded border-b-2 border-neutral-900 bg-neutral-100 px-1 text-center"
+                className="mx-1.5 w-20 rounded-sm border-b-2 border-ink bg-canvas px-1.5 py-0.5 text-center font-german text-[1.15rem] text-ink focus:bg-accent-soft/40 focus:outline-none"
               />
             )}
           </span>
@@ -72,30 +72,36 @@ function Result({ drill, r, given }: { drill: Drill; r: DrillResult; given: stri
   if (drill.type === 'free') {
     return (
       <div className="flex flex-col gap-3">
-        <Verdict kind={r.correct ? 'right' : 'wrong'} />
+        <Verdict tone={r.correct ? 'ok' : 'fix'}>{r.correct ? 'Right.' : 'Not right.'}</Verdict>
         {r.missing && r.missing.length > 0 && (
-          <p className="text-sm">
-            Missing: <span lang="de" className="font-semibold">{r.missing.join(', ')}</span>
+          <p className="text-sm text-ink-secondary">
+            Missing: <span lang="de" className="font-german font-semibold text-ink">{r.missing.join(', ')}</span>
           </p>
         )}
         {r.grade && <RedPen grade={r.grade} />}
       </div>
     )
   }
-  const kind = r.correct ? (r.verdict === 'close' ? 'almost' : 'right') : 'wrong'
+  const tone = r.correct ? (r.verdict === 'close' ? 'warn' : 'ok') : 'fix'
+  const label = tone === 'ok' ? 'Right.' : tone === 'warn' ? 'Almost right. Small slip below.' : 'Not right.'
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-4">
-      <Verdict kind={kind}>{kind === 'almost' ? 'Small slip below.' : undefined}</Verdict>
+    <div className="animate-fade flex flex-col gap-3 rounded-lg border border-line bg-surface p-5">
+      <Verdict tone={tone}>{label}</Verdict>
       {r.blanks ? (
-        <ol className="flex flex-col gap-1 text-sm">
+        <ol className="flex flex-col gap-1.5 text-sm">
           {r.blanks.map((b, i) => (
-            <li key={i} lang="de">
-              {i + 1}. <span aria-label={b.ok ? 'right' : 'wrong'}>{b.ok ? '✓' : '✗'}</span>{' '}
-              <span className={b.ok ? 'font-semibold text-ok' : 'text-fix line-through'}>{b.given || '(nothing)'}</span>
+            <li key={i} lang="de" className="flex items-baseline gap-2">
+              <span className="num font-mono text-xs text-ink-muted">{i + 1}.</span>
+              <span className={b.ok ? 'font-semibold text-ok' : 'font-semibold text-fix'} aria-label={b.ok ? 'right' : 'wrong'}>
+                {b.ok ? '✓' : '✗'}
+              </span>
+              <span className={`font-german text-base ${b.ok ? 'font-semibold text-ok' : 'text-fix line-through'}`}>
+                {b.given || '(nothing)'}
+              </span>
               {!b.ok && (
                 <>
-                  {' '}
-                  → <span className="font-bold text-ok">{b.expected}</span>
+                  <span className="text-xs text-ink-muted">→</span>
+                  <span className="font-german text-base font-semibold text-ok">{b.expected}</span>
                 </>
               )}
             </li>
@@ -104,30 +110,34 @@ function Result({ drill, r, given }: { drill: Drill; r: DrillResult; given: stri
       ) : (
         r.verdict !== 'exact' && (
           <div>
-            <p className="text-sm text-neutral-600">Your answer</p>
-            <p className="font-mono" lang="de">
+            <p className="text-xs font-medium text-ink-muted">Your answer</p>
+            <p className="font-mono text-sm text-ink" lang="de">
               {given || '(nothing)'}
             </p>
           </div>
         )
       )}
       {(r.verdict !== 'exact' || r.blanks) && r.expected && (
-        <div>
-          <p className="text-sm text-neutral-600">Correct</p>
-          <p className="font-mono font-semibold text-ok" lang="de">
+        <div className="border-t border-line pt-3">
+          <p className="text-xs font-medium text-ink-muted">Expected</p>
+          <p className="font-german mt-1 text-lg font-semibold text-ok" lang="de">
             {r.expected}
           </p>
         </div>
       )}
-      {given && r.diff && r.diff.length > 0 && r.verdict !== 'exact' && <Diff parts={r.diff} />}
+      {given && r.diff && r.diff.length > 0 && r.verdict !== 'exact' && (
+        <div className="rounded-md border border-line bg-canvas px-4 py-3">
+          <Diff parts={r.diff} />
+        </div>
+      )}
       {r.notes && r.notes.length > 0 && (
-        <ul className="list-disc pl-5 text-sm">
+        <ul className="list-disc pl-5 text-sm text-ink-secondary">
           {r.notes.map((n) => (
             <li key={n}>{n}</li>
           ))}
         </ul>
       )}
-      {r.explain && <p className="text-sm text-neutral-700">{r.explain}</p>}
+      {r.explain && <p className="text-sm leading-relaxed text-ink-secondary">{r.explain}</p>}
     </div>
   )
 }
@@ -159,8 +169,20 @@ export function Drills() {
     shownAt.current = Date.now()
   }, [drill?.id])
 
-  if (error) return <p>Error: {(error as Error).message}</p>
-  if (!data) return <p>Loading…</p>
+  if (error) {
+    return (
+      <Column>
+        <p className="text-sm text-fix">Error: {(error as Error).message}</p>
+      </Column>
+    )
+  }
+  if (!data) {
+    return (
+      <Column>
+        <p className="text-sm text-ink-muted">Loading drills…</p>
+      </Column>
+    )
+  }
 
   async function submit(empty = false) {
     if (!drill) return
@@ -213,32 +235,33 @@ export function Drills() {
     }
   }
 
-  if (limitedDone)
+  if (limitedDone) {
     return (
       <Column>
-        <PageHeader back={{ to: `/grammar/${code}`, label: 'Back to pattern' }} title={data.title} subtitle="Drills" />
-        <NextStep message={<p className="font-semibold">Done. {data.drills.length} answered.</p>} />
+        <PageHeader backTo={`/grammar/${code}`} backLabel="Pattern" title={data.title} subtitle="Repair drills" />
+        <NextStep message={<p className="font-semibold text-ink">Done. {data.drills.length} answered.</p>} />
       </Column>
     )
+  }
 
-  if (round)
+  if (round) {
     return (
       <Column>
-        <PageHeader back={{ to: `/grammar/${code}`, label: 'Back to pattern' }} title={data.title} subtitle="Drills" />
+        <PageHeader backTo={`/grammar/${code}`} backLabel="Pattern" title={data.title} subtitle="Drills complete" />
         <NextStep
           message={
             <div className="flex flex-col gap-2">
-              <p className="font-semibold">
+              <p className="num font-semibold text-ink">
                 {Math.round(round.pct * round.total)} of {round.total} right first time.
               </p>
               {round.newly_done ? (
-                <p>Pattern done. Next pattern unlocked.</p>
+                <p className="text-sm font-medium text-ok">Pattern marked done. Next pattern unlocked.</p>
               ) : (
                 !round.done && (
                   <>
-                    <p className="text-sm text-neutral-700">Not done yet. Try another round later.</p>
-                    <details className="text-sm text-neutral-700">
-                      <summary className="cursor-pointer">How a pattern counts as done</summary>
+                    <p className="text-sm text-ink-secondary">Not done yet. Try another round later.</p>
+                    <details className="text-xs text-ink-muted">
+                      <summary className="cursor-pointer font-semibold text-ink-secondary">How a pattern counts as done</summary>
                       <p className="mt-1">80% right first time in one round marks the pattern done.</p>
                     </details>
                   </>
@@ -246,89 +269,121 @@ export function Drills() {
               )}
             </div>
           }
-          next={round.newly_done ? { to: '/grammar', label: 'Next pattern' } : { to: '/grammar', label: 'Back to Grammatik' }}
+          primaryTo="/grammar"
+          primaryLabel={round.newly_done ? 'Next pattern' : 'Back to Grammatik'}
         />
       </Column>
     )
+  }
 
-  if (!drill) return <p>No drills for this pattern.</p>
+  if (!drill) {
+    return (
+      <Column>
+        <p className="text-sm text-ink-muted">No drills for this pattern.</p>
+      </Column>
+    )
+  }
   const isFree = drill.type === 'free'
   const canCheck =
-    drill.mode === 'tokens' ? placed.length > 0 : drill.mode === 'blanks' ? blanks.some((b) => b.trim()) : text.trim() !== ''
+    drill.mode === 'tokens'
+      ? placed.length > 0
+      : drill.mode === 'blanks'
+        ? blanks.some((b) => b.trim())
+        : text.trim() !== ''
 
   return (
     <Column>
       <PageHeader
-        back={{ to: `/grammar/${code}`, label: 'Back to pattern' }}
+        backTo={`/grammar/${code}`}
+        backLabel="Pattern"
         title={data.title}
-        subtitle={`Drills. Question ${idx + 1} of ${data.drills.length}.`}
+        subtitle={`Drill round · Question ${idx + 1} of ${data.drills.length}`}
       />
 
-      <section className="rounded-xl border border-neutral-200 bg-white p-4">
-        <p className="text-sm font-semibold text-neutral-600">{TYPE_LABEL[drill.type] ?? drill.type}</p>
-        <p className="mt-1">{drill.instruction}</p>
-        {drill.mode === 'tokens' && <p className="mt-1 text-xl">{drill.prompt}</p>}
-        {drill.mode === 'type' && drill.prompt && (
-          <p className="mt-1 text-xl" lang="de">
-            {drill.prompt}
-          </p>
-        )}
-        {drill.hint && <p className="mt-1 text-sm text-neutral-600">{drill.hint}</p>}
-      </section>
+      <div className="flex flex-col gap-5">
+        <SessionProgress done={idx + (result ? 1 : 0)} total={data.drills.length} label={TYPE_LABEL[drill.type] ?? drill.type} />
 
-      {result ? (
-        <>
-          <Result drill={drill} r={result} given={given} />
-          {err && <p className="text-sm">Error: {err}</p>}
-          <button onClick={next} disabled={busy} autoFocus className={`${buttonClass('primary')} self-start`}>
-            {idx + 1 < data.drills.length ? 'Next' : busy ? 'Saving…' : 'Finish'}
-          </button>
-          <p className="text-xs text-neutral-600">Enter continues.</p>
-        </>
-      ) : (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (canCheck && !busy) submit()
-          }}
-        >
-          {drill.mode === 'tokens' && (
-            <TokenBuilder tokens={drill.tokens} placed={placed} onChange={setPlaced} disabled={busy} />
-          )}
-          {drill.mode === 'blanks' && <Blanks prompt={drill.prompt} values={blanks} onChange={setBlanks} />}
-          {drill.mode === 'type' && (
-            <GermanField
-              value={text}
-              onChange={setText}
-              label="Your answer in German"
-              placeholder={isFree ? 'One sentence in German' : 'Type in German'}
-              multiline={isFree}
-              rows={3}
-              disabled={busy}
-            />
-          )}
-          {busy && isFree && <p className="text-sm text-neutral-700">Sending to the tutor…</p>}
-          {err && <p className="text-sm">Error: {err}</p>}
-          <div className="flex gap-2">
-            <Button kind="primary" type="submit" disabled={!canCheck || busy}>
-              Check
-            </Button>
-            {isFree ? (
-              <Button disabled={busy} onClick={() => next()}>
-                I don't know
-              </Button>
-            ) : (
-              <Button disabled={busy} onClick={() => submit(true)}>
-                I don't know
-              </Button>
-            )}
-          </div>
-          <p className="text-xs text-neutral-600">
-            {drill.mode === 'type' && isFree ? 'Click Check to send your sentence.' : 'Enter checks.'}
+        <Card className="flex flex-col gap-2">
+          <p className="text-xs font-semibold" style={{ color: SKILL_COLOR.grammar }}>
+            {TYPE_LABEL[drill.type] ?? drill.type}
           </p>
-        </form>
-      )}
+          <p className="text-sm text-ink-secondary">{drill.instruction}</p>
+          {drill.mode === 'tokens' && <p className="font-serif mt-1 text-[1.35rem] font-medium text-ink">{drill.prompt}</p>}
+          {drill.mode === 'type' && drill.prompt && (
+            <p className="font-german mt-1 text-[1.35rem] font-medium text-ink" lang="de">
+              {drill.prompt}
+            </p>
+          )}
+          {drill.hint && <p className="text-xs text-ink-muted">{drill.hint}</p>}
+        </Card>
+
+        {result ? (
+          <div className="flex flex-col gap-4">
+            <Result drill={drill} r={result} given={given} />
+            {err && <p className="text-sm text-fix">Error: {err}</p>}
+            <div className="flex items-center gap-4">
+              <button onClick={next} disabled={busy} autoFocus className={buttonClass('primary')}>
+                {idx + 1 < data.drills.length ? 'Next question' : busy ? 'Saving…' : 'Finish round'}
+              </button>
+              <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+                <Kbd>Enter</Kbd>
+                <span>continues</span>
+              </span>
+            </div>
+          </div>
+        ) : (
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (canCheck && !busy) void submit()
+            }}
+          >
+            {drill.mode === 'tokens' && (
+              <TokenBuilder tokens={drill.tokens} placed={placed} onChange={setPlaced} disabled={busy} />
+            )}
+            {drill.mode === 'blanks' && <Blanks prompt={drill.prompt} values={blanks} onChange={setBlanks} />}
+            {drill.mode === 'type' && (
+              <GermanField
+                value={text}
+                onChange={setText}
+                label="Your answer in German"
+                placeholder={isFree ? 'One sentence in German' : 'Type in German'}
+                multiline={isFree}
+                rows={3}
+                disabled={busy}
+                autoFocus
+              />
+            )}
+            {busy && isFree && <p className="text-sm text-ink-secondary">Checking your sentence…</p>}
+            {err && <p className="text-sm text-fix">Error: {err}</p>}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button kind="primary" type="submit" disabled={!canCheck || busy}>
+                Check
+              </Button>
+              {isFree ? (
+                <Button disabled={busy} onClick={() => next()}>
+                  I don’t know
+                </Button>
+              ) : (
+                <Button disabled={busy} onClick={() => submit(true)}>
+                  I don’t know
+                </Button>
+              )}
+              <span className="ml-auto flex items-center gap-1.5 text-xs text-ink-muted">
+                {drill.mode === 'type' && isFree ? (
+                  <span>Click Check to submit</span>
+                ) : (
+                  <>
+                    <Kbd>Enter</Kbd>
+                    <span>checks</span>
+                  </>
+                )}
+              </span>
+            </div>
+          </form>
+        )}
+      </div>
     </Column>
   )
 }

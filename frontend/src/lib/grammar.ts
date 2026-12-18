@@ -259,6 +259,13 @@ export function humanTag(tag: string): string {
   return TAG_LABEL[tag] ?? tag.replaceAll('_', ' ').toLowerCase()
 }
 
+/** word_order -> "Word order". Clean human label for pattern curriculum groups. */
+export function humanGroup(group: string): string {
+  if (!group) return 'Core patterns'
+  const clean = group.replaceAll('_', ' ').trim()
+  return clean.charAt(0).toUpperCase() + clean.slice(1)
+}
+
 export const STAGE_NAME: Record<number, string> = { 0: 'Full table', 1: 'Gaps', 2: 'Blank' }
 
 export const CONTEXT_LABEL: Record<string, string> = {

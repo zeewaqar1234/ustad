@@ -1,23 +1,21 @@
-const KEYS = ['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü']
+const KEYS = ['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü'] as const
 
-/** Compact inline row that inserts at the cursor, plus the Mac shortcut hint. */
-export function UmlautKeys({ onKey }: { onKey: (ch: string) => void }) {
+/** Inserts a German special character without stealing focus from the active input. */
+export function UmlautKeys({ onKey, disabled }: { onKey: (ch: string) => void; disabled?: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <div className="flex gap-1">
-        {KEYS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onKey(k)}
-            className="h-8 w-8 rounded border border-neutral-300 bg-white hover:bg-neutral-100"
-          >
-            {k}
-          </button>
-        ))}
-      </div>
-      <p className="text-xs text-neutral-600">On a Mac: hold a letter for ä ö ü, or Option+u then the letter.</p>
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="German letters">
+      {KEYS.map((ch) => (
+        <button
+          key={ch}
+          type="button"
+          disabled={disabled}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onKey(ch)}
+          className="h-8 min-w-8 rounded-md border border-line-strong bg-surface px-2 font-german text-base font-medium text-ink shadow-[0_1px_0_var(--color-line-strong)] transition-colors duration-100 hover:border-ink hover:bg-canvas active:translate-y-px disabled:opacity-40"
+        >
+          {ch}
+        </button>
+      ))}
     </div>
   )
 }

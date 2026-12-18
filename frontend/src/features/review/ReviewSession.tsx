@@ -1,21 +1,22 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, Column, NextStep, PageHeader } from '../../components/ui'
-import { buttonClass, GLOSSARY } from '../../lib/ui'
 import { Feedback } from '../../components/Feedback'
 import { ItemCard } from '../../components/ItemCard'
+import { Button, Card, Column, Kbd, NextStep, PageHeader, SessionProgress } from '../../components/ui'
 import { UmlautKeys } from '../../components/UmlautKeys'
-import { insertAt } from '../../lib/insertAt'
 import { api, RATING_LABEL, type AnswerResult, type CardPrompt, type ItemReveal } from '../../lib/api'
+import { insertAt } from '../../lib/insertAt'
+import { GLOSSARY } from '../../lib/ui'
 
 type Block = 'manzil' | 'sabqi'
 
-const TITLE: Record<Block, string> = { manzil: 'Manzil', sabqi: 'Sabqi' }
+const TITLE: Record<Block, 'Manzil' | 'Sabqi'> = { manzil: 'Manzil', sabqi: 'Sabqi' }
 
 export function ReviewSession({ block }: { block: Block }) {
   const qc = useQueryClient()
   const [card, setCard] = useState<CardPrompt | null | undefined>(undefined)
   const [left, setLeft] = useState(0)
+  const [initialTotal, setInitialTotal] = useState<number | null>(null)
   const [answer, setAnswer] = useState('')
   const [result, setResult] = useState<AnswerResult | null>(null)
   const [revealed, setRevealed] = useState<ItemReveal | null>(null)
@@ -32,6 +33,7 @@ export function ReviewSession({ block }: { block: Block }) {
       const r = await api<{ card: CardPrompt | null; left: number }>(`/api/review/next?block=${block}`)
       setCard(r.card)
       setLeft(r.left)
+      setInitialTotal((prev) => (prev === null ? r.left : prev))
       shownAt.current = Date.now()
       if (!r.card) qc.invalidateQueries({ queryKey: ['daily'] })
     } catch (e) {
@@ -40,7 +42,7 @@ export function ReviewSession({ block }: { block: Block }) {
   }, [block, qc])
 
   useEffect(() => {
-    loadNext()
+    void loadNext()
   }, [loadNext])
 
   useEffect(() => {
@@ -76,7 +78,7 @@ export function ReviewSession({ block }: { block: Block }) {
       if (!card || e.metaKey || e.ctrlKey || e.altKey) return
       const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
       if (e.key === 'Enter' && !inField && !(e.target instanceof HTMLButtonElement)) {
-        if (result) loadNext()
+        if (result) void loadNext()
         else if (card.mode === 'reveal' && !revealed) void reveal()
       } else if (!inField && /^[1-4]$/.test(e.key)) {
         const n = Number(e.key)
@@ -91,122 +93,166 @@ export function ReviewSession({ block }: { block: Block }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  if (error) return <p>Error: {error}</p>
-  if (card === undefined) return <p>Loading…</p>
-  if (card === null)
+  if (error) {
     return (
       <Column>
-        <PageHeader title={TITLE[block]} subtitle={`${GLOSSARY[TITLE[block]]}.`} />
+        <p className="text-sm text-fix">Error: {error}</p>
+      </Column>
+    )
+  }
+  if (card === undefined) {
+    return (
+      <Column>
+        <p className="text-sm text-ink-muted">Loading cards…</p>
+      </Column>
+    )
+  }
+  if (card === null) {
+    return (
+      <Column>
+        <PageHeader backTo="/" backLabel="Today" title={TITLE[block]} subtitle={`${GLOSSARY[TITLE[block]]}.`} />
         <NextStep
           message={
-            <p>
-              <span className="font-semibold">{TITLE[block]} done.</span> {count.done}{' '}
-              {count.done === 1 ? 'card' : 'cards'}, {count.right} right first time.
+            <p className="num">
+              <span className="font-semibold text-ink">{TITLE[block]} done.</span> {count.done}{' '}
+              {count.done === 1 ? 'card' : 'cards'} reviewed, {count.right} right first time.
             </p>
           }
         />
       </Column>
     )
+  }
+
+  const total = Math.max(initialTotal ?? left, count.done + left)
 
   return (
     <Column>
-      <PageHeader title={TITLE[block]} subtitle={`${GLOSSARY[TITLE[block]]}. ${left} left.`} />
+      <PageHeader
+        backTo="/"
+        backLabel="Today"
+        title={TITLE[block]}
+        subtitle={`${GLOSSARY[TITLE[block]]}. ${left} left in queue.`}
+      />
 
-      <section className="rounded-xl border border-neutral-200 bg-white p-4">
-        <p className="text-sm font-semibold text-neutral-600">{promptLabel(card)}</p>
-        <p className="mt-1 text-xl" lang={card.mode === 'type' && card.card_type === 'produce' ? 'en' : 'de'}>
-          {card.symbol && card.card_type !== 'gender' && <span className="mr-1.5">{card.symbol}</span>}
-          {card.prompt}
-        </p>
-        {card.hint && <p className="mt-1 text-sm text-neutral-600">{card.hint}</p>}
-      </section>
+      <div className="flex flex-col gap-5">
+        <SessionProgress done={count.done} total={total} label={`${left} remaining`} />
 
-      {result ? (
-        <>
-          {result.grade && <Feedback grade={result.grade} given={answer} />}
-          <ItemCard item={result.item} />
-          <div>
-            <Button kind="primary" onClick={loadNext}>
-              Next
-            </Button>
+        <Card className="flex flex-col gap-2">
+          <p className="text-xs font-semibold text-ink-muted">{promptLabel(card)}</p>
+          <p
+            className="font-german text-[1.45rem] font-medium leading-snug text-ink"
+            lang={card.mode === 'type' && card.card_type === 'produce' ? 'en' : 'de'}
+          >
+            {card.symbol && card.card_type !== 'gender' && <span className="mr-2 font-sans text-base text-ink-muted">{card.symbol}</span>}
+            {card.prompt}
+          </p>
+          {card.hint && <p className="text-sm text-ink-secondary">{card.hint}</p>}
+        </Card>
+
+        {result ? (
+          <div className="flex flex-col gap-4">
+            {result.grade && <Feedback grade={result.grade} given={answer} />}
+            <ItemCard item={result.item} />
+            <div className="flex items-center gap-4 pt-1">
+              <Button kind="primary" onClick={loadNext}>
+                Next card
+              </Button>
+              <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+                <Kbd>Enter</Kbd>
+                <span>continues</span>
+              </span>
+            </div>
           </div>
-          <p className="text-xs text-neutral-600">Enter continues.</p>
-        </>
-      ) : card.mode === 'type' ? (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            submit({ answer })
-          }}
-        >
-          <input
-            ref={input}
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-            lang="de"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            aria-label="Your answer in German"
-            placeholder="Type in German"
-            className="rounded-lg border-2 border-neutral-900 p-3 text-lg"
-          />
-          <UmlautKeys onKey={(ch) => setAnswer((v) => insertAt(input.current, v, ch))} />
-          <div className="flex gap-2">
-            <Button kind="primary" type="submit">
-              Check
-            </Button>
-            <Button onClick={() => submit({ answer: '' })}>I don't know</Button>
+        ) : card.mode === 'type' ? (
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void submit({ answer })
+            }}
+          >
+            <input
+              ref={input}
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              lang="de"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              aria-label="Your answer in German"
+              placeholder="Type in German"
+              className="font-german w-full rounded-md border border-line-strong bg-surface px-4 py-3 text-[1.25rem] text-ink placeholder:font-sans placeholder:text-base placeholder:text-ink-muted focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
+            />
+            <UmlautKeys onKey={(ch) => setAnswer((v) => insertAt(input.current, v, ch))} />
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button kind="primary" type="submit">
+                Check
+              </Button>
+              <Button onClick={() => submit({ answer: '' })}>I don’t know</Button>
+              <span className="ml-auto flex items-center gap-1.5 text-xs text-ink-muted">
+                <Kbd>Enter</Kbd>
+                <span>checks, then continues</span>
+              </span>
+            </div>
+          </form>
+        ) : card.mode === 'choice' ? (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-3 gap-3">
+              {card.choices?.map((c, i) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    setAnswer(c)
+                    void submit({ answer: c })
+                  }}
+                  className="flex items-center justify-between rounded-lg border border-line-strong bg-surface px-4 py-3.5 text-left font-german text-xl font-medium text-ink transition-colors duration-150 hover:border-ink hover:bg-canvas"
+                >
+                  <span>{c}</span>
+                  <Kbd>{i + 1}</Kbd>
+                </button>
+              ))}
+            </div>
+            <p className="flex items-center gap-1.5 text-xs text-ink-muted">
+              Press <Kbd>1</Kbd> <Kbd>2</Kbd> or <Kbd>3</Kbd> to choose.
+            </p>
           </div>
-          <p className="text-xs text-neutral-600">Enter checks. After the answer, Enter continues.</p>
-        </form>
-      ) : card.mode === 'choice' ? (
-        <>
-          <div className="grid grid-cols-3 gap-2">
-            {card.choices?.map((c, i) => (
-              <button
-                key={c}
-                onClick={() => {
-                  setAnswer(c)
-                  submit({ answer: c })
-                }}
-                className={`${buttonClass('secondary')} text-xl`}
-              >
-                {c} <span className="text-xs text-neutral-600">({i + 1})</span>
-              </button>
-            ))}
+        ) : revealed ? (
+          <div className="flex flex-col gap-4">
+            <ItemCard item={revealed} />
+            <div className="flex flex-col gap-2.5">
+              <p className="text-xs font-semibold text-ink-secondary">How well did you know it?</p>
+              <div className="grid grid-cols-4 gap-2.5">
+                {[1, 2, 3, 4].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => submit({ self_rating: r })}
+                    className="flex items-center justify-between rounded-md border border-line-strong bg-surface px-3.5 py-2.5 text-sm font-medium text-ink transition-colors duration-150 hover:border-ink hover:bg-canvas"
+                  >
+                    <span>{RATING_LABEL[r]}</span>
+                    <Kbd>{r}</Kbd>
+                  </button>
+                ))}
+              </div>
+              <p className="flex items-center gap-1.5 text-xs text-ink-muted">
+                Press <Kbd>1</Kbd> to <Kbd>4</Kbd> to rate.
+              </p>
+            </div>
           </div>
-          <p className="text-xs text-neutral-600">Press 1, 2 or 3 to choose.</p>
-        </>
-      ) : revealed ? (
-        <>
-          <ItemCard item={revealed} />
-          <p className="text-sm text-neutral-600">How well did you know it?</p>
-          <div className="grid grid-cols-4 gap-2">
-            {[1, 2, 3, 4].map((r) => (
-              <button
-                key={r}
-                onClick={() => submit({ self_rating: r })}
-                className={buttonClass('secondary')}
-              >
-                {RATING_LABEL[r]} <span className="text-xs text-neutral-600">({r})</span>
-              </button>
-            ))}
-          </div>
-          <p className="text-xs text-neutral-600">Press 1 to 4 to rate.</p>
-        </>
-      ) : (
-        <>
-          <div>
+        ) : (
+          <div className="flex items-center gap-4">
             <Button kind="primary" onClick={reveal}>
               Show answer
             </Button>
+            <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+              <Kbd>Enter</Kbd>
+              <span>reveals</span>
+            </span>
           </div>
-          <p className="text-xs text-neutral-600">Enter shows the answer.</p>
-        </>
-      )}
+        )}
+      </div>
     </Column>
   )
 }

@@ -2,37 +2,39 @@ import type { Grade } from '../lib/api'
 import { Diff } from './Diff'
 import { Verdict } from './ui'
 
-/** Card feedback after an attempt. Plain words only: no scheduler internals. */
+const HEADING: Record<Grade['verdict'], { tone: 'ok' | 'warn' | 'fix'; text: string }> = {
+  exact: { tone: 'ok', text: 'Right.' },
+  close: { tone: 'warn', text: 'Almost right. Check the detail below.' },
+  wrong: { tone: 'fix', text: 'Not right. Compare with the expected form.' },
+}
+
 export function Feedback({ grade, given }: { grade: Grade; given: string }) {
-  const kind = grade.verdict === 'exact' ? 'right' : grade.verdict === 'close' ? 'almost' : 'wrong'
-  const line = kind === 'almost' ? 'Small slip.' : kind === 'wrong' ? 'This card comes back soon.' : undefined
+  const h = HEADING[grade.verdict]
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-4">
-      <Verdict kind={kind}>{line}</Verdict>
+    <div className="animate-fade flex flex-col gap-3 rounded-lg border border-line bg-surface p-5">
+      <Verdict tone={h.tone}>{h.text}</Verdict>
       {grade.verdict !== 'exact' && (
-        <div className="flex flex-col gap-1">
-          <p className="text-sm text-neutral-600">Your answer</p>
-          <p className="font-mono" lang="de">
-            {given || '(nothing)'}
-          </p>
-          <p className="mt-1 text-sm text-neutral-600">Correct</p>
-          <p className="font-mono font-semibold text-ok" lang="de">
-            {grade.expected}
-          </p>
-          {given && grade.diff.length > 0 && (
-            <div className="mt-1">
-              <Diff parts={grade.diff} />
-            </div>
+        <div className="flex flex-col gap-2 rounded-md border border-line bg-canvas px-4 py-3">
+          {!given.trim() ? (
+            <p className="text-sm text-ink-muted">No answer typed.</p>
+          ) : (
+            <Diff parts={grade.diff} />
           )}
         </div>
       )}
       {grade.notes.length > 0 && (
-        <ul className="list-disc pl-5 text-sm">
-          {grade.notes.map((n) => (
-            <li key={n}>{n}</li>
+        <ul className="list-disc pl-5 text-sm leading-relaxed text-ink-secondary">
+          {grade.notes.map((n, i) => (
+            <li key={i}>{n}</li>
           ))}
         </ul>
       )}
+      <div className="border-t border-line pt-3">
+        <p className="text-xs font-medium text-ink-muted">Expected</p>
+        <p className="font-german mt-1 text-lg font-medium text-ink" lang="de">
+          {grade.expected}
+        </p>
+      </div>
     </div>
   )
 }
